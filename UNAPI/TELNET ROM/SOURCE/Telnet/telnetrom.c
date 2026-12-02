@@ -2,9 +2,9 @@
 --
 -- telnetrom.c
 --   Simple TELNET client using UNAPI for MSX.
---   Revision 1.00
+--   Revision 2.00
 --
--- Copyright (c) 2019 - 2024 Oduvaldo Pavan Junior ( ducasp@gmail.com )
+-- Copyright (c) 2019 - 2026 Oduvaldo Pavan Junior ( ducasp@gmail.com )
 -- All rights reserved.
 --
 -- Redistribution and use of this source code or any derivative works, are
@@ -270,6 +270,70 @@ void SendCursorPosition(unsigned int uiCursorPosition) __z88dk_fastcall
 //
 //	Your fun starts here!!!
 //	Replace the code below with your art.
+#ifdef ANSI_TEST
+/*
+ * Minimal ROM test entry point.
+ *
+ * Build with -DANSI_TEST to bypass UNAPI/network startup and dump a fixed
+ * set of strings. Useful for checking parser state, palette/colour handling,
+ * character-cell rendering and the sprite cursor without a UNAPI device.
+ */
+void main(void)
+{
+    unsigned char i;
+
+    EnableBlink(1);
+    AnsiInit();
+
+    AnsiPrint("\x1b[2J\x1b[H");
+    AnsiPrint("\x1b[31m> MSX UNAPI TELNET ROM Client v2.00 <\x1b[0m\r\n");
+    AnsiPrint(" (c) 2026 Oduvaldo Pavan Junior - ducasp@gmail.com\r\n\r\n");
+
+    AnsiPrint("Ruler:\r\n");
+    AnsiPrint("|.........|.........|.........|.........|.........|.........|.........|.........|\r\n");
+    AnsiPrint("01234567890123456789012345678901234567890123456789012345678901234567890123456789\r\n\r\n");
+
+    AnsiPrint("Banner again:\r\n");
+    AnsiPrint("> MSX UNAPI TELNET ROM Client v2.00 <\r\n");
+    AnsiPrint(" (c) 2026 Oduvaldo Pavan Junior - ducasp@gmail.com\r\n\r\n");
+
+    AnsiPrint("Spaces between words:\r\n");
+    AnsiPrint("one two three four five six seven eight nine ten\r\n");
+    AnsiPrint("> MSX UNAPI TELNET ROM Client v2.00 <\r\n\r\n");
+
+    AnsiPrint("Space field: [");
+    for (i = 0; i < 78; ++i)
+    {
+        AnsiPutChar(' ');
+    }
+    AnsiPrint("]\r\n");
+
+    AnsiPrint("Alternating: [");
+    for (i = 0; i < 39; ++i)
+    {
+        AnsiPutChar(' ');
+        AnsiPutChar('X');
+    }
+    AnsiPrint("]\r\n\r\n");
+
+    AnsiPrint("Colours:\r\n");
+    AnsiPrint("\x1b[31mRED\x1b[0m \x1b[32mGREEN\x1b[0m \x1b[33mYELLOW\x1b[0m \x1b[34mBLUE\x1b[0m \x1b[35mMAGENTA\x1b[0m \x1b[36mCYAN\x1b[0m \x1b[37mWHITE\x1b[0m\r\n");
+    AnsiPrint("\x1b[91mBRED\x1b[0m \x1b[92mBGREEN\x1b[0m \x1b[93mBYELLOW\x1b[0m \x1b[94mBBLUE\x1b[0m \x1b[95mBMAGENTA\x1b[0m \x1b[96mBCYAN\x1b[0m \x1b[97mBWHITE\x1b[0m\r\n");
+    AnsiPrint("\x1b[41m  \x1b[42m  \x1b[43m  \x1b[44m  \x1b[45m  \x1b[46m  \x1b[47m  \x1b[0m\r\n\r\n");
+
+    AnsiPrint("Attributes:\r\n");
+    AnsiPrint("\x1b[1mBOLD\x1b[22m \x1b[7mREVERSE\x1b[27m \x1b[5mBLINK5\x1b[25m \x1b[6mBLINK6\x1b[25m\r\n\r\n");
+
+    AnsiPrint("ASCII 0x20-0x7E:\r\n");
+    for (i = 0x20; i < 0x7F; ++i)
+    {
+        AnsiPutChar(i);
+    }
+    AnsiPrint("\r\n\r\nDone. Loop.\r\n");
+
+    while (1);
+}
+#else
 void main(void) {
     char ucTxData = 0; //where our key inputs go
     unsigned char ucRet; //return of functions
@@ -301,6 +365,7 @@ void main(void) {
 
         // Make sure those won't have any text
         memset(ucFnkStr, '\0', 160);
+        EnableBlink(1);
         AnsiInit();
         AnsiCallBack((unsigned int)SendCursorPosition);
         if (!InitializeTCPIP())
@@ -549,4 +614,5 @@ void main(void) {
 
 	while (1);
 }
+#endif
 

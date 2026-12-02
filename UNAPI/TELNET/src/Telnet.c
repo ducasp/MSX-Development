@@ -3,10 +3,10 @@
 -- telnet.c
 --   Simple TELNET client using UNAPI for MSX.
 --   Also supports Andres Ortiz ESP8266 BaDCaT modem
---   Revision 1.34
+--   Revision 2.00
 --
 -- Requires SDCC and Fusion-C library to compile
--- Copyright (c) 2019 - 2020 Oduvaldo Pavan Junior ( ducasp@gmail.com )
+-- Copyright (c) 2019 - 2026 Oduvaldo Pavan Junior ( ducasp@gmail.com )
 -- Copyright (c) 2020 Andres Ortiz for serial interface using Fossil driver
 -- All rights reserved.
 --
@@ -299,6 +299,7 @@ unsigned int IsValidInput (char**argv, int argc, unsigned char *ucServer, unsign
     ucStandardDataTransfer = 1;
     *ucAnsiOption = 1; //try to render ANSI if possible
     *ucMSX1CustomFont = 1; //custom CP437 font
+    ucBlink = 1; //blink support on
 
 	if (argc)
 	{
@@ -329,6 +330,8 @@ unsigned int IsValidInput (char**argv, int argc, unsigned char *ucServer, unsign
                 ucInput = (unsigned char*)argv[ucTmp];
                 if ( (ucInput[0]=='a')||(ucInput[0]=='A') )
                     ucAutoDownload = 0; //turn off auto download selection pop-up when binary transmission command received
+                else if ( (ucInput[0]=='b')||(ucInput[0]=='B') )
+                    ucBlink = 0; //turn off blink support for faster rendering
                 else if ( (ucInput[0]=='o')||(ucInput[0]=='O') )
                     *ucAnsiOption = 0; //turn off ansi rendering
                 else if ( (ucInput[0]=='c')||(ucInput[0]=='C') )
@@ -365,6 +368,7 @@ int main(char** argv, int argc)
     unsigned char ucUseCrLf = 0;
     unsigned char ucLockF2 = 0;
     unsigned char ucLockF3 = 0;
+    unsigned char ucMSXType;
     unsigned int uiChrDestRamAddr;
 
     //we detect if enter was hit to avoid popping up protocol selection if transmit binary command is received in initial negotiations
@@ -399,46 +403,64 @@ int main(char** argv, int argc)
 	}
 
 	//What type of MSX?
-    if(ReadMSXtype()!=0) //>MSX-1
+    ucMSXType = ReadMSXtype();
+
+    if ((ucMSXType == 0) || ((ucMODE & 0x06) < 4))
     {
-        ucWidth40 = 0;
-        // are we going to render ansi?
-        if (ucAnsi)
-            initAnsi((unsigned int)SendCursorPosition);
-        else // if not, let's ensure 80 columns mode
-            Width(80);
-    }
-    else
-    {
+        //MSX1 or MSX2/2+ with less than 128KB VRAM: text mode
         ucAnsi = 0;
-        //Ok, no ANSI, do we have 80 columns?
-        if (ucLinLen<41)
+
+        if (ucMSXType == 0)
         {
-            //Ok, it is not 80 columns capable
-            //but some have 80 columns cards
-            //so if LinLen is >=40, leave at that
+            //Ok, no ANSI, do we have 80 columns?
             if (ucLinLen<41)
             {
+                //Ok, it is not 80 columns capable
+                //but some have 80 columns cards
+                //so if LinLen is >=40, leave at that
                 Screen(0);
                 Width(40);
                 ucWidth40 = 1;
-            }
 
-            if (ucCP437)
+                if (ucCP437)
+                {
+                    ucCP437 = 0xff ; //Signal custom font was loaded
+                    uiChrDestRamAddr = 0x0800; //Address of patterns for screen 0
+                    CopyRamToVram((void *)ucCP437Font, uiChrDestRamAddr, sizeof(ucCP437Font));
+                }
+            }
+            else
             {
-                ucCP437 = 0xff ; //Signal custom font was loaded
-                uiChrDestRamAddr = 0x0800; //Address of patterns for screen 0
-                CopyRamToVram((void *)ucCP437Font, uiChrDestRamAddr, sizeof(ucCP437Font));
+                //hopefully it will be 80
+                //won't custom load fonts on a MSX1 saying more than 40 columns
+                //have no idea how the 80 columns card fonts are loaded and there are different cards
+                //don't think it is feasible to do without cards to test, so, unless someone jump-in to support it, it won't be done
+                ucWidth40 = 0;
             }
         }
         else
         {
-            //hopefully it will be 80
-            //won't custom load fonts on a MSX1 saying more than 40 columns
-            //have no idea how the 80 columns card fonts are loaded and there are different cards
-            //don't think it is feasible to do without cards to test, so, unless someone jump-in to support it, it won't be done
+            //MSX2 with 64KB VRAM: TEXT 2 at 80 columns
             ucWidth40 = 0;
+            Screen(0);
+            Width(80);
+
+            if (ucCP437)
+            {
+                ucCP437 = 0xff; //Signal custom font was loaded
+                uiChrDestRamAddr = 0x1000; //TEXT 2 character generator table
+                CopyRamToVram((void *)ucCP437Font, uiChrDestRamAddr, sizeof(ucCP437Font));
+            }
         }
+    }
+    else
+    {
+        ucWidth40 = 0;
+        // are we going to render ansi?
+        if (ucAnsi)
+            initAnsi((unsigned int)SendCursorPosition, ucBlink);
+        else // if not, let's ensure 80 columns mode
+            Width(80);
     }
 
     if (!ucAnsi)
@@ -462,31 +484,6 @@ int main(char** argv, int argc)
     memcpy(ucFnkBackup,ucFnkStr,160);
     // Make sure those won't have any text
     memset(ucFnkStr,'\0',160);
-
-    if (ucAnsi) //Using MSX2ANSI?
-    {
-        print(ucHispaBD);
-        print("    ");
-        print(ucServer);
-        print("\r\n  Hit any other key to continue...\r\n");
-        uiJiffy = 0;
-
-        do
-        {
-            ucTxData = Inkey ();
-            // A key has been hit?
-            if (ucTxData)
-            {
-                if ((ucTxData=='h')||(ucTxData=='H'))
-                {
-                    strcpy(ucServer,"bbs.hispamsx.org");
-                    strcpy(ucPort,"23");
-                }
-                break;
-            }
-        }
-        while (uiJiffy<600);
-    }
 
 #ifdef AO_FOSSIL_ADAPTER
     if (serialmode)
@@ -615,7 +612,7 @@ int main(char** argv, int argc)
         {
             //re-initialize screen fonts by re-initializing screen mode
             Screen(0);
-            Width(40);
+            Width(ucWidth40 ? 40 : 80);
         }
 
         if (ucF5Exit) //F5 pressed?

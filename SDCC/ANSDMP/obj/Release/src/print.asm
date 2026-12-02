@@ -1,10 +1,10 @@
 ;--------------------------------------------------------
-; File Created by SDCC : free open source ANSI-C Compiler
-; Version 3.9.0 #11195 (MINGW32)
+; File Created by SDCC : free open source ISO C Compiler
+; Version 4.5.0 #15242 (MINGW64)
 ;--------------------------------------------------------
 	.module print
-	.optsdcc -mz80
 	
+	.optsdcc -mz80 sdcccall(0)
 ;--------------------------------------------------------
 ; Public variables in this module
 ;--------------------------------------------------------
@@ -60,7 +60,7 @@ _print::
 	add	ix,sp
 	ld	l,(ix)
 	ld	h,1(ix)
-	loop:
+loop:
 	ld	a,(hl)
 	or	a
 	jr	z,end
@@ -71,7 +71,7 @@ _print::
 	pop	hl
 	inc	hl
 	jr	loop
-	end:
+end:
 	pop	ix
 	ret
 ;src\print.c:31: }
@@ -97,12 +97,8 @@ _print_strout::
 ; ---------------------------------
 _initExtAnsi::
 ;src\print.c:50: AsmCall(0xb000, &prtregs, REGS_NONE, REGS_NONE);
-	xor	a, a
-	push	af
-	inc	sp
-	xor	a, a
-	push	af
-	inc	sp
+	ld	hl, #0x00
+	push	hl
 	ld	hl, #_prtregs
 	push	hl
 	ld	hl, #0xb000
@@ -119,12 +115,8 @@ _initExtAnsi::
 ; ---------------------------------
 _endExtAnsi::
 ;src\print.c:55: AsmCall(0xb003, &prtregs, REGS_NONE, REGS_NONE);
-	xor	a, a
-	push	af
-	inc	sp
-	xor	a, a
-	push	af
-	inc	sp
+	ld	hl, #0x00
+	push	hl
 	ld	hl, #_prtregs
 	push	hl
 	ld	hl, #0xb003

@@ -27,6 +27,18 @@
 void AnsiInit();
 
 /*
+ * EnableBlink - parameter in L: 0 disables blink, any other value enables it
+ *
+ * Call this before AnsiInit. 0 disables blink; any nonzero value enables it.
+ * The library does not initialize the setting, so call this to guarantee the
+ * mode you want. In the ROM variant the setting is kept at 0xC17F.
+ *
+ * AnsiSetBlink is an alias with the Ansi prefix.
+ */
+void EnableBlink(unsigned char ucEnable) __z88dk_fastcall;
+void AnsiSetBlink(unsigned char ucEnable) __z88dk_fastcall;
+
+/*
  * AnsiFinish needs no parameters
  *
  * Will restore MSX to Screen 0 and restore original palette

@@ -1,6 +1,6 @@
-# TELNET ROM v1.00
+# TELNET ROM v2.00
 
-(c)2019-2024 Oduvaldo Pavan Junior - ducasp@gmail.com
+(c)2019-2026 Oduvaldo Pavan Junior - ducasp@gmail.com
 
 Powered by MSX Templates for Visual Studio, which made it a lot, lot easier to
 have the MSX DOS source code moved to a ROM format. You can find it at:
@@ -8,6 +8,15 @@ https://github.com/DamnedAngel/MSX-Templates-for-VisualStudio
 
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/R6R2BRGX6)
+
+# CHANGELOG v2.00 ROM
+
+    - Updated to MSX2ANSI v1.8 ROM library, including SGR 5/6 blink support
+    - Calls EnableBlink(1) before AnsiInit()
+    - Reserves 390 bytes at 0xC002 for the MSX2ANSI ROM library data block
+    - Uses a compact sprintf and a build-time size check to keep the ROM
+      within 16KB
+    - Built with SDCC 4.5.0
 
 # CHANGELOG v1.00 ROM
     - Simplified version that fits 16KB ROM

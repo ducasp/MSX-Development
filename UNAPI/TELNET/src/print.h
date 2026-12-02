@@ -5,5 +5,5 @@ void printChar(char c) __z88dk_fastcall;
 void StartPrintBuffer();
 void EndPrintBuffer();
 void initPrint();
-void initAnsi(unsigned int uiCallBackFunction);
+void initAnsi(unsigned int uiCallBackFunction, unsigned char ucBlink);
 void endAnsi();

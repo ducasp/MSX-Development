@@ -14,6 +14,39 @@ My setup to build is:
   nested IFs and end-up causing errors with this code)
 - CodeBlocks as Dev GUI
 
+**SDCC 4.1.0 (recommended for TELNET v2.00):**
+
+TELNET v2.00 with Fusion-C is built with SDCC 4.1.0, which still uses the old
+calling convention. Install it side by side, for example in `C:\SDCC\4.1.0`;
+do not replace the SDCC 4.5 installation used by ANSDMP and the other tools.
+
+The 4.1.0 `z80.lib` must have the stock printf modules removed so Fusion-C's
+MSX-compatible `printf`/`sprintf` are used. Back it up first:
+
+```powershell
+cd C:\SDCC\4.1.0\lib\z80
+copy z80.lib z80.save
+sdar -d z80.lib printf_large.rel
+sdar -d z80.lib sprintf.rel
+sdar -d z80.lib vprintf.rel
+```
+
+Then run the build script from this folder:
+
+```powershell
+.\BUILD_TELNET_410.PS1
+```
+
+It compiles with `C:\SDCC\4.1.0`, links Fusion-C's `printf`/`sprintf` and the
+old-ABI `_itoa.rel`/`_ltoa.rel` helpers from
+`C:\fusion-c\Tools\_SDCC modified original lib\Windows\z80.lib`, and writes
+`TELNET.COM` to `%TEMP%\opencode\telnet-410`.
+
+**SDCC 4.5 and newer:** compile and link with `--sdcccall 0` so the code uses
+the Fusion-C ABI. The `Telnet.cbp` project includes this option, but the stock
+4.5 standard library is still built with the new convention and will produce
+ABI conflicts. Use the 4.1.0 script above for TELNET.
+
 ***LIBRARIES***
 
 Remember to copy the needed libraries and headers to your fusion-c lib and header folders!

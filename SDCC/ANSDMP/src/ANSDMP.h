@@ -2,10 +2,10 @@
 --
 -- ANSDMP.h
 --   Simple Ansi Dumper using Sonic_Aka_T ANSI libraries for MSX.
---   Revision 0.10
+--   Revision 0.20
 --
 -- Requires SDCC and Fusion-C library to compile
--- Copyright (c) 2019 Oduvaldo Pavan Junior ( ducasp@gmail.com )
+-- Copyright (c) 2019 - 2026 Oduvaldo Pavan Junior ( ducasp@gmail.com )
 -- All rights reserved.
 --
 -- Redistribution and use of this source code or any derivative works, are
@@ -47,8 +47,8 @@ const char ucUsage[] = "Usage: ansdmp <file>\r\n\r\n"
                        "<file>: name of file containing ANSI image/animation\r\n\r\n";
 
 //Versions
-const char ucSWInfo[] = "> MSX ANSDMP v0.01 <\r\n (c) 2019 Oduvaldo Pavan Junior - ducasp@gmail.com\r\n\r\n";
-const char ucSWInfoANSI[] = "\x1b[31m> MSX ANSDMP v0.01 <\r\n (c) 2019 Oduvaldo Pavan Junior - ducasp@gmail.com\x1b[0m\r\n";
+const char ucSWInfo[] = "> MSX ANSDMP v0.20 <\r\n (c) 2026 Oduvaldo Pavan Junior - ducasp@gmail.com\r\n\r\n";
+const char ucSWInfoANSI[] = "\x1b[31m> MSX ANSDMP v0.20 <\r\n (c) 2019 Oduvaldo Pavan Junior - ducasp@gmail.com\x1b[0m\r\n";
 const char ucCursorOff[] = "\x1bx5";
 const char ucCursor_On[] = "\x1by5";
 

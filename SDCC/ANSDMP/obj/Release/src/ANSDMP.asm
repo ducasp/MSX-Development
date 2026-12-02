@@ -1,10 +1,10 @@
 ;--------------------------------------------------------
-; File Created by SDCC : free open source ANSI-C Compiler
-; Version 4.0.0 #11528 (MINGW64)
+; File Created by SDCC : free open source ISO C Compiler
+; Version 4.5.0 #15242 (MINGW64)
 ;--------------------------------------------------------
 	.module ANSDMP
-	.optsdcc -mz80
 	
+	.optsdcc -mz80 sdcccall(0)
 ;--------------------------------------------------------
 ; Public variables in this module
 ;--------------------------------------------------------
@@ -15,6 +15,7 @@
 	.globl _InterruptHandlerHelper
 	.globl _AnsiPrint
 	.globl _AnsiFinish
+	.globl _EnableBlink
 	.globl _AnsiInit
 	.globl _DosCall
 	.globl _Inkey
@@ -110,52 +111,41 @@ _InitializeMyInterruptHandler::
 	ld	hl, #_MyHook
 	ld	(hl), #0xf7
 ;src\ANSDMP.c:68: MyHook[1]=RAMAD3; //Page 3 generally is not paged out and is the slot of the ram, so this should be good
-	ld	hl, #(_MyHook + 0x0001)
-	ld	iy, #_RAMAD3
-	ld	a, 0 (iy)
+	inc	hl
+	ld	a, (_RAMAD3)
 	ld	(hl), a
 ;src\ANSDMP.c:69: MyHook[2]=(unsigned char)((int)InterruptHandlerHelper&0xff);
-	ld	bc, #_MyHook + 2
-	ld	a, #<(_InterruptHandlerHelper)
-	ld	(bc), a
+	inc	hl
+	ld	(hl), #<(_InterruptHandlerHelper)
 ;src\ANSDMP.c:70: MyHook[3]=(unsigned char)(((int)InterruptHandlerHelper>>8)&0xff);
-	ld	hl, #_MyHook + 3
+	inc	hl
 	ld	bc, #_InterruptHandlerHelper
-	ld	c, b
-	ld	a, c
-	rlc	a
-	sbc	a, a
-	ld	(hl), c
+	ld	(hl), b
 ;src\ANSDMP.c:71: MyHook[4]=0xC9;
-	ld	hl, #(_MyHook + 0x0004)
+	inc	hl
 	ld	(hl), #0xc9
 ;src\ANSDMP.c:72: IntFunc[0]=0xCD; //CALL
 	ld	hl, #_IntFunc
 	ld	(hl), #0xcd
 ;src\ANSDMP.c:73: IntFunc[1]=(unsigned char)((int)myInterruptHandlerFunction&0xff);
-	ld	bc, #_IntFunc + 1
 	ld	a, 4 (ix)
-	ld	(bc), a
+	inc	hl
+	ld	(hl), a
 ;src\ANSDMP.c:74: IntFunc[2]=(unsigned char)(((int)myInterruptHandlerFunction>>8)&0xff);
+	ld	a, 5 (ix)
 	inc	hl
-	inc	hl
-	ld	c, 5 (ix)
-	ld	a, c
-	rlc	a
-	sbc	a, a
-	ld	b, a
-	ld	(hl), c
+	ld	(hl), a
 ;src\ANSDMP.c:75: IntFunc[3]=0xC9;
-	ld	hl, #(_IntFunc + 0x0003)
+	inc	hl
 	ld	(hl), #0xc9
 ;src\ANSDMP.c:76: TypeOfInt = isVdpInterrupt;
 	ld	a, 6 (ix)
 	ld	(_TypeOfInt+0), a
-;src\/../../fusion-c/header/msx_fusion.h:296: __endasm; 
+;src\../../fusion-c/header/msx_fusion.h:296: __endasm; 
 	di
 ;src\ANSDMP.c:79: if (isVdpInterrupt)
 	or	a, a
-	jr	Z,00125$
+	jr	Z, 00125$
 ;src\ANSDMP.c:81: for(ui=0;ui<5;ui++)
 	ld	c, #0x00
 00110$:
@@ -175,18 +165,17 @@ _InitializeMyInterruptHandler::
 	inc	c
 	ld	a, c
 	sub	a, #0x05
-	jr	C,00110$
+	jr	C, 00110$
 ;src\ANSDMP.c:83: for(ui=0;ui<5;ui++)
 	ld	c, #0x00
 00112$:
 ;src\ANSDMP.c:84: VdpIntHook[ui]=MyHook[ui];
-	ld	de, #_VdpIntHook+0
-	ld	a, e
+	ld	a, #<(_VdpIntHook)
 	add	a, c
 	ld	e, a
-	jr	NC,00164$
-	inc	d
-00164$:
+	ld	a, #>(_VdpIntHook)
+	adc	a, #0x00
+	ld	d, a
 	ld	hl, #_MyHook
 	ld	b, #0x00
 	add	hl, bc
@@ -196,8 +185,8 @@ _InitializeMyInterruptHandler::
 	inc	c
 	ld	a, c
 	sub	a, #0x05
-	jr	C,00112$
-	jr	00107$
+	jr	C, 00112$
+	jp	00107$
 ;src\ANSDMP.c:88: for(ui=0;ui<5;ui++)
 00125$:
 	ld	c, #0x00
@@ -218,34 +207,30 @@ _InitializeMyInterruptHandler::
 	inc	c
 	ld	a, c
 	sub	a, #0x05
-	jr	C,00114$
+	jr	C, 00114$
 ;src\ANSDMP.c:90: for(ui=0;ui<5;ui++)
-	xor	a, a
-	ld	-1 (ix), a
+	ld	-1 (ix), #0x00
 00116$:
 ;src\ANSDMP.c:91: AllIntHook[ui]=MyHook[ui];
 	ld	bc, #_AllIntHook+0
-	ld	a, c
-	add	a, -1 (ix)
-	ld	c, a
-	jr	NC,00165$
-	inc	b
-00165$:
+	ld	l, -1 (ix)
+	ld	h, #0x00
+	add	hl, bc
 	ld	a, #<(_MyHook)
 	add	a, -1 (ix)
-	ld	e, a
+	ld	c, a
 	ld	a, #>(_MyHook)
 	adc	a, #0x00
-	ld	d, a
-	ld	a, (de)
-	ld	(bc), a
+	ld	b, a
+	ld	a, (bc)
+	ld	(hl), a
 ;src\ANSDMP.c:90: for(ui=0;ui<5;ui++)
 	inc	-1 (ix)
 	ld	a, -1 (ix)
 	sub	a, #0x05
-	jr	C,00116$
+	jr	C, 00116$
 00107$:
-;src\/../../fusion-c/header/msx_fusion.h:291: __endasm; 
+;src\../../fusion-c/header/msx_fusion.h:291: __endasm; 
 	ei
 ;src\ANSDMP.c:95: EnableInterrupt();
 ;src\ANSDMP.c:96: }
@@ -268,10 +253,10 @@ _ucUsage:
 	.db 0x0a
 	.db 0x00
 _ucSWInfo:
-	.ascii "> MSX ANSDMP v0.01 <"
+	.ascii "> MSX ANSDMP v0.20 <"
 	.db 0x0d
 	.db 0x0a
-	.ascii " (c) 2019 Oduvaldo Pavan Junior - ducasp@gmail.com"
+	.ascii " (c) 2026 Oduvaldo Pavan Junior - ducasp@gmail.com"
 	.db 0x0d
 	.db 0x0a
 	.db 0x0d
@@ -279,7 +264,7 @@ _ucSWInfo:
 	.db 0x00
 _ucSWInfoANSI:
 	.db 0x1b
-	.ascii "[31m> MSX ANSDMP v0.01 <"
+	.ascii "[31m> MSX ANSDMP v0.20 <"
 	.db 0x0d
 	.db 0x0a
 	.ascii " (c) 2019 Oduvaldo Pavan Junior - ducasp@gmail.com"
@@ -301,21 +286,49 @@ _ucCursor_On:
 ; Function EndMyInterruptHandler
 ; ---------------------------------
 _EndMyInterruptHandler::
-;src\/../../fusion-c/header/msx_fusion.h:296: __endasm; 
+	push	ix
+	ld	ix,#0
+	add	ix,sp
+	push	af
+;src\../../fusion-c/header/msx_fusion.h:296: __endasm; 
 	di
 ;src\ANSDMP.c:104: if (TypeOfInt)
-	ld	iy, #_TypeOfInt
-	ld	a, 0 (iy)
+	ld	a, (_TypeOfInt+0)
 	or	a, a
-	jr	Z,00117$
+	jr	Z, 00117$
 ;src\ANSDMP.c:105: for(ui=0;ui<5;ui++)
-	ld	c, #0x00
+	ld	bc, #_OldHook+0
+	ld	e, #0x00
 00108$:
 ;src\ANSDMP.c:106: VdpIntHook[ui]=OldHook[ui];
 	ld	a, #<(_VdpIntHook)
+	add	a, e
+	ld	-2 (ix), a
+	ld	a, #>(_VdpIntHook)
+	adc	a, #0x00
+	ld	-1 (ix), a
+	ld	l, e
+	ld	h, #0x00
+	add	hl, bc
+	ld	a, (hl)
+	pop	hl
+	push	hl
+	ld	(hl), a
+;src\ANSDMP.c:105: for(ui=0;ui<5;ui++)
+	inc	e
+	ld	a, e
+	sub	a, #0x05
+	jr	C, 00108$
+	jp	00105$
+;src\ANSDMP.c:108: for(ui=0;ui<5;ui++)
+00117$:
+	ld	c, #0x00
+00110$:
+;src\ANSDMP.c:109: AllIntHook[ui]=OldHook[ui];
+	ld	a, #<(_AllIntHook)
 	add	a, c
 	ld	e, a
-	ld	a, #>(_VdpIntHook)
+	ld	a, #>(_AllIntHook)
 	adc	a, #0x00
 	ld	d, a
 	ld	hl, #_OldHook
@@ -323,39 +336,18 @@ _EndMyInterruptHandler::
 	add	hl, bc
 	ld	a, (hl)
 	ld	(de), a
-;src\ANSDMP.c:105: for(ui=0;ui<5;ui++)
-	inc	c
-	ld	a, c
-	sub	a, #0x05
-	jr	C,00108$
-	jr	00105$
-;src\ANSDMP.c:108: for(ui=0;ui<5;ui++)
-00117$:
-	ld	c, #0x00
-00110$:
-;src\ANSDMP.c:109: AllIntHook[ui]=OldHook[ui];
-	ld	de, #_AllIntHook+0
-	ld	a, e
-	add	a, c
-	ld	e, a
-	jr	NC,00136$
-	inc	d
-00136$:
-	ld	hl, #_OldHook
-	ld	b, #0x00
-	add	hl, bc
-	ld	a, (hl)
-	ld	(de), a
 ;src\ANSDMP.c:108: for(ui=0;ui<5;ui++)
 	inc	c
 	ld	a, c
 	sub	a, #0x05
-	jr	C,00110$
+	jr	C, 00110$
 00105$:
-;src\/../../fusion-c/header/msx_fusion.h:291: __endasm; 
+;src\../../fusion-c/header/msx_fusion.h:291: __endasm; 
 	ei
 ;src\ANSDMP.c:112: EnableInterrupt();
 ;src\ANSDMP.c:114: }
+	ld	sp, ix
+	pop	ix
 	ret
 ;src\ANSDMP.c:126: unsigned int IsValidInput (char**argv, int argc, unsigned char *ucFile)
 ;	---------------------------------
@@ -366,32 +358,31 @@ _IsValidInput::
 	ld	ix,#0
 	add	ix,sp
 ;src\ANSDMP.c:128: unsigned int iRet = 0;
-	ld	bc, #0x0000
+	ld	de, #0x0000
 ;src\ANSDMP.c:129: unsigned char * ucInput = (unsigned char*)argv[0];
 	ld	l, 4 (ix)
 	ld	h, 5 (ix)
-	ld	e, (hl)
+	ld	a, (hl)
 	inc	hl
 	ld	h, (hl)
+	ld	l, a
 ;src\ANSDMP.c:131: if (argc)
 	ld	a, 7 (ix)
 	or	a, 6 (ix)
-	jr	Z,00102$
+	jr	Z, 00102$
 ;src\ANSDMP.c:133: strcpy (ucFile, ucInput);
-	ld	l, e
 	ld	e, 8 (ix)
 	ld	d, 9 (ix)
 	xor	a, a
-00110$:
+00112$:
 	cp	a, (hl)
 	ldi
-	jr	NZ, 00110$
+	jr	NZ, 00112$
 ;src\ANSDMP.c:134: iRet = 1;
-	ld	bc, #0x0001
+	ld	de, #0x0001
 00102$:
 ;src\ANSDMP.c:137: return iRet;
-	ld	l, c
-	ld	h, b
+	ex	de, hl
 ;src\ANSDMP.c:138: }
 	pop	ix
 	ret
@@ -414,19 +405,17 @@ _main::
 	push	ix
 	ld	ix,#0
 	add	ix,sp
-	ld	hl, #-133
+	ld	hl, #-131
 	add	hl, sp
 	ld	sp, hl
 ;src\ANSDMP.c:153: unsigned char ucFirst = 1;
-	ld	-5 (ix), #0x01
+	ld	-3 (ix), #0x01
 ;src\ANSDMP.c:157: uiGetSize = 0;
 	ld	hl, #0x0000
 	ld	(_uiGetSize), hl
 ;src\ANSDMP.c:160: if(!IsValidInput(argv, argc, ucFile))
 	ld	hl, #0
 	add	hl, sp
-	ld	-4 (ix), l
-	ld	-3 (ix), h
 	push	hl
 	ld	l, 6 (ix)
 	ld	h, 7 (ix)
@@ -442,7 +431,7 @@ _main::
 	ld	-1 (ix), h
 	ld	a, h
 	or	a, -2 (ix)
-	jr	NZ,00102$
+	jr	NZ, 00102$
 ;src\ANSDMP.c:163: Print(ucSWInfo);
 	ld	hl, #_ucSWInfo
 	push	hl
@@ -457,23 +446,27 @@ _main::
 	jp	00116$
 00102$:
 ;src\ANSDMP.c:168: regs.Words.DE = (int)ucFile;
-	ld	c, -4 (ix)
-	ld	b, -3 (ix)
-	ld	-2 (ix), c
-	ld	-1 (ix), b
-	ld	hl, #(_regs + 0x0004)
-	ld	a, -2 (ix)
+	ld	hl, #(_regs + 4)
+	push	hl
+	ld	hl, #2
+	add	hl, sp
+	ld	a, l
+	pop	hl
 	ld	(hl), a
 	inc	hl
-	ld	a, -1 (ix)
+	push	hl
+	ld	hl, #2
+	add	hl, sp
+	ld	a, h
+	pop	hl
 	ld	(hl), a
 ;src\ANSDMP.c:169: regs.Bytes.A = 1; //open for read
-	ld	hl, #(_regs + 0x0001)
+	ld	hl, #(_regs + 1)
 	ld	(hl), #0x01
 ;src\ANSDMP.c:170: DosCall(0x43, &regs, REGS_MAIN, REGS_MAIN);
-	ld	de, #0x0202
+	dec	hl
+	ld	de, #0x202
 	push	de
-	ld	hl, #_regs
 	push	hl
 	ld	a, #0x43
 	push	af
@@ -483,20 +476,16 @@ _main::
 	pop	af
 	inc	sp
 ;src\ANSDMP.c:172: fileHandle = regs.Bytes.B;
-	ld	a,(#(_regs + 0x0003) + 0)
+	ld	a, (#(_regs + 3) + 0)
 	ld	-2 (ix), a
 ;src\ANSDMP.c:174: if (regs.Bytes.A!=0)
-	ld	a,(#(_regs + 0x0001) + 0)
+	ld	a, (#(_regs + 1) + 0)
 	ld	-1 (ix), a
 	or	a, a
-	jr	Z,00104$
+	jr	Z, 00104$
 ;src\ANSDMP.c:176: printf ("Failed to open file %s\r\n",ucFile);
-	ld	a, -4 (ix)
-	ld	-2 (ix), a
-	ld	a, -3 (ix)
-	ld	-1 (ix), a
-	ld	l, -2 (ix)
-	ld	h, -1 (ix)
+	ld	hl, #0
+	add	hl, sp
 	push	hl
 	ld	hl, #___str_6
 	push	hl
@@ -507,34 +496,36 @@ _main::
 	ld	hl, #0x0000
 	jp	00116$
 00104$:
-;src\ANSDMP.c:180: AnsiInit();
+;src\ANSDMP.c:180: EnableBlink(1);
+	ld	l, #0x01
+	call	_EnableBlink
+;src\ANSDMP.c:181: AnsiInit();
 	call	_AnsiInit
-;src\ANSDMP.c:184: do
+;src\ANSDMP.c:185: do
 00110$:
-;src\ANSDMP.c:187: uiGetSize = BufferMemorySize;
+;src\ANSDMP.c:188: uiGetSize = BufferMemorySize;
 	ld	hl, #0x8000
 	ld	(_uiGetSize), hl
-;src\ANSDMP.c:189: regs.Words.DE = (int)(ucBufferMemorySize); //where to data read
+;src\ANSDMP.c:190: regs.Words.DE = (int)(ucBufferMemorySize); //where to data read
 	ld	hl, #_ucBufferMemorySize
-	ld	((_regs + 0x0004)), hl
-;src\ANSDMP.c:190: regs.UWords.HL = uiGetSize; //get up to...
+	ld	((_regs + 4)), hl
+;src\ANSDMP.c:191: regs.UWords.HL = uiGetSize; //get up to...
 	ld	bc, #_regs + 6
 	ld	l, c
 	ld	h, b
-	ld	iy, #_uiGetSize
-	ld	a, 0 (iy)
+	ld	a, (_uiGetSize)
 	ld	(hl), a
 	inc	hl
-	ld	a, 1 (iy)
+	ld	a, (_uiGetSize + 1)
 	ld	(hl), a
-;src\ANSDMP.c:191: regs.Bytes.B = fileHandle; //file handle
-	ld	hl, #(_regs + 0x0003)
+;src\ANSDMP.c:192: regs.Bytes.B = fileHandle; //file handle
+	ld	hl, #(_regs + 3)
 	ld	a, -2 (ix)
 	ld	(hl), a
-;src\ANSDMP.c:192: DosCall(0x48, &regs, REGS_MAIN, REGS_MAIN);
+;src\ANSDMP.c:193: DosCall(0x48, &regs, REGS_MAIN, REGS_MAIN);
 	push	bc
-	ld	de, #0x0202
-	push	de
+	ld	hl, #0x202
+	push	hl
 	ld	hl, #_regs
 	push	hl
 	ld	a, #0x48
@@ -545,20 +536,19 @@ _main::
 	pop	af
 	inc	sp
 	pop	bc
-;src\ANSDMP.c:193: error = regs.Bytes.A;
-	ld	hl, #(_regs + 0x0001) + 0
+;src\ANSDMP.c:194: error = regs.Bytes.A;
+	ld	hl, #(_regs + 1)
 	ld	e, (hl)
-;src\ANSDMP.c:194: if (ucFirst)
-	ld	a, -5 (ix)
+;src\ANSDMP.c:195: if (ucFirst)
+	ld	a, -3 (ix)
 	or	a, a
-	jr	Z,00106$
-;src\ANSDMP.c:196: ucFirst = 0;
-	xor	a, a
-	ld	-5 (ix), a
-;src\ANSDMP.c:197: uiIntCount = 0;
+	jr	Z, 00106$
+;src\ANSDMP.c:197: ucFirst = 0;
+	ld	-3 (ix), #0x00
+;src\ANSDMP.c:198: uiIntCount = 0;
 	ld	hl, #0x0000
 	ld	(_uiIntCount), hl
-;src\ANSDMP.c:198: InitializeMyInterruptHandler ((int)CountVdpInterrupt,1);
+;src\ANSDMP.c:199: InitializeMyInterruptHandler ((int)CountVdpInterrupt,1);
 	ld	hl, #_CountVdpInterrupt
 	push	bc
 	push	de
@@ -572,41 +562,41 @@ _main::
 	pop	de
 	pop	bc
 00106$:
-;src\ANSDMP.c:202: if (error==0)
+;src\ANSDMP.c:203: if (error==0)
 	ld	a, e
 	or	a, a
-	jr	NZ,00112$
-;src\ANSDMP.c:204: uiGetSize = regs.UWords.HL;
+	jr	NZ, 00112$
+;src\ANSDMP.c:205: uiGetSize = regs.UWords.HL;
 	ld	l, c
 	ld	h, b
 	ld	a, (hl)
-	ld	(_uiGetSize+0), a
 	inc	hl
+	ld	(_uiGetSize+0), a
 	ld	a, (hl)
 	ld	(_uiGetSize+1), a
-;src\ANSDMP.c:206: ucBufferMemorySize[uiGetSize] = 0;
+;src\ANSDMP.c:207: ucBufferMemorySize[uiGetSize] = 0;
 	ld	bc, #_ucBufferMemorySize+0
 	ld	hl, (_uiGetSize)
 	add	hl, bc
 	ld	(hl), #0x00
-;src\ANSDMP.c:207: AnsiPrint(ucBufferMemorySize);
+;src\ANSDMP.c:208: AnsiPrint(ucBufferMemorySize);
 	ld	hl, #_ucBufferMemorySize
 	call	_AnsiPrint
-;src\ANSDMP.c:219: while (1);
+;src\ANSDMP.c:220: while (1);
 	jp	00110$
 00112$:
-;src\ANSDMP.c:220: EndMyInterruptHandler();
+;src\ANSDMP.c:221: EndMyInterruptHandler();
 	call	_EndMyInterruptHandler
-;src\ANSDMP.c:222: while (!Inkey());
+;src\ANSDMP.c:223: while (!Inkey());
 00113$:
 	call	_Inkey
 	ld	-1 (ix), l
 	ld	a, l
 	or	a, a
-	jr	Z,00113$
-;src\ANSDMP.c:227: AnsiFinish();
+	jr	Z, 00113$
+;src\ANSDMP.c:228: AnsiFinish();
 	call	_AnsiFinish
-;src\ANSDMP.c:229: printf("Interrupt counted %u ticks...\r\n",uiIntCount);
+;src\ANSDMP.c:230: printf("Interrupt counted %u ticks...\r\n",uiIntCount);
 	ld	hl, (_uiIntCount)
 	push	hl
 	ld	hl, #___str_7
@@ -614,10 +604,10 @@ _main::
 	call	_printf
 	pop	af
 	pop	af
-;src\ANSDMP.c:231: return 0;
+;src\ANSDMP.c:232: return 0;
 	ld	hl, #0x0000
 00116$:
-;src\ANSDMP.c:232: }
+;src\ANSDMP.c:233: }
 	ld	sp, ix
 	pop	ix
 	ret

@@ -61,9 +61,10 @@ void printChar(char c) __z88dk_fastcall
     __endasm;
 }
 
-void initAnsi(unsigned int uiCallBackFunction)
+void initAnsi(unsigned int uiCallBackFunction, unsigned char ucBlink)
 {
     usingAnsiDrv = 1;
+    EnableBlink(ucBlink);
     AnsiInit();
     AnsiCallBack(uiCallBackFunction);
 }

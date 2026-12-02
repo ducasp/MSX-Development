@@ -19,6 +19,7 @@ import platform
 from datetime import datetime, date
 import os
 import subprocess
+import shutil
 import string
 import shlex
 import re
@@ -48,7 +49,7 @@ def debug(debugLevel, message):
 
 
 ## EXECUTE WITHOUT FIX
-def executeWithoutFix(debugLevel, commandLine):
+def executeWithoutFix(debugLevel, commandLine, allowSdccConflicts=False, outputFile=None):
     cl = commandLine
     debug(debugLevel, '## {}'.format(cl))
     tokens = shlex.split(cl)
@@ -59,9 +60,21 @@ def executeWithoutFix(debugLevel, commandLine):
 
     execution = subprocess.run(tokens, capture_output=True)
     if execution.returncode > 0:
+        stderr = fixLF(execution.stderr.decode())
+        # The Z80 linker warns when new-ABI C objects are linked with
+        # marker-less assembly libraries (asm.lib, msx2ansi.lib). It still
+        # writes a valid IHX. Accept only those warnings when the output file
+        # exists; undefined globals and real linker errors must still fail.
+        if (allowSdccConflicts and outputFile and os.path.exists(outputFile)
+                and '?ASlink-Warning-Conflicting sdcc options' in stderr
+                and 'Undefined Global' not in stderr
+                and '?ASlink-Error' not in stderr):
+            print('WARNING: tolerated mixed-ABI linker warnings')
+            print(stderr)
+            return
         debug (VAR['DBG_ERROR'], '### Error {} executing'.format(execution.returncode))
         debug (VAR['DBG_ERROR'], '### {}'.format(commandLine))
-        debug (VAR['DBG_ERROR'], '### error message: {}'.format(fixLF(execution.stderr.decode())))
+        debug (VAR['DBG_ERROR'], '### error message: {}'.format(stderr))
         raise Exception(execution.returncode)
     elif debugLevel <= VAR['BUILD_DEBUG']:
         print (fixLF(execution.stdout.decode()))
@@ -70,8 +83,8 @@ def executeWithoutFix(debugLevel, commandLine):
 
 
 ## EXECUTE
-def execute(debugLevel, commandLine):
-    executeWithoutFix (debugLevel, fixPath(commandLine))
+def execute(debugLevel, commandLine, allowSdccConflicts=False, outputFile=None):
+    executeWithoutFix (debugLevel, fixPath(commandLine), allowSdccConflicts, outputFile)
     return
 
 
@@ -889,23 +902,58 @@ def linkProject():
     QUOTED_OBJLIST = []
     for obj in OBJLIST:
         QUOTED_OBJLIST.append ('"{}"'.format(obj))
- 
-    execute (VAR['DBG_CALL1'], f'sdcc {VAR["SDCC_DETAIL"]} {VAR["LINKER_EXTRA_DIRECTIVES"]} --code-loc {VAR["CODE_LOC"]} --data-loc {VAR["DATA_LOC"]} -mz80 --no-std-crt0 {" ".join(QUOTED_OBJLIST)} {" ".join(QUOTED_INCDIRS)} -o "{fixPath("{}/{}.ihx".format(VAR["MSX_OBJ_PATH"], VAR["MSX_FILE_NAME"]))}"')
+
+    ihxPath = fixPath("{}/{}.ihx".format(VAR["MSX_OBJ_PATH"], VAR["MSX_FILE_NAME"]))
+    execute (VAR['DBG_CALL1'], f'sdcc {VAR["SDCC_DETAIL"]} {VAR["LINKER_EXTRA_DIRECTIVES"]} --code-loc {VAR["CODE_LOC"]} --data-loc {VAR["DATA_LOC"]} -mz80 --no-std-crt0 {" ".join(QUOTED_OBJLIST)} {" ".join(QUOTED_INCDIRS)} -o "{ihxPath}"', allowSdccConflicts=True, outputFile=ihxPath)
 
     debug(VAR['DBG_STEPS'], 'Done linking project.')
     return
+
+def findHex2Bin():
+    envPath = os.environ.get('HEX2BIN')
+    if envPath and os.path.exists(envPath):
+        return envPath
+    found = shutil.which('hex2bin')
+    if found:
+        return found
+    fallback = r'C:\fusion-c\hex2bin.exe'
+    if os.path.exists(fallback):
+        return fallback
+    return 'hex2bin'
 
 def buildBinary():
     debug(VAR['DBG_STEPS'], '-------------------------------------------------------------------------------')
     debug(VAR['DBG_STEPS'], 'Building MSX binary...')
 
-    if VAR['BIN_SIZE'] == None:
-        execute (VAR['DBG_CALL3'], f'hex2bin {VAR["HEX2BIN_DETAIL"]} {VAR["EXECGEN_EXTRA_DIRECTIVES"]} -e {VAR["MSX_FILE_EXTENSION"]} "{fixPath("{}/{}.ihx".format(VAR["MSX_OBJ_PATH"], VAR["MSX_FILE_NAME"]))}"')
-    else:
-        execute (VAR['DBG_CALL3'], f'hex2bin {VAR["HEX2BIN_DETAIL"]} {VAR["EXECGEN_EXTRA_DIRECTIVES"]} -e {VAR["MSX_FILE_EXTENSION"]} -l {VAR["BIN_SIZE"]} "{fixPath("{}/{}.ihx".format(VAR["MSX_OBJ_PATH"], VAR["MSX_FILE_NAME"]))}"')
+    hex2bin = findHex2Bin()
+    execute (VAR['DBG_CALL3'], f'"{hex2bin}" {VAR["HEX2BIN_DETAIL"]} {VAR["EXECGEN_EXTRA_DIRECTIVES"]} -e {VAR["MSX_FILE_EXTENSION"]} "{fixPath("{}/{}.ihx".format(VAR["MSX_OBJ_PATH"], VAR["MSX_FILE_NAME"]))}"')
 
     source = fixPath('{}/{}.{}'.format(VAR['MSX_OBJ_PATH'], VAR['MSX_FILE_NAME'], VAR['MSX_FILE_EXTENSION']))
     target = fixPath('{}/{}.{}'.format(VAR['MSX_BIN_PATH'], VAR['MSX_FILE_NAME'], VAR['MSX_FILE_EXTENSION']))
+
+    # hex2bin's -l option starts at address 0, which is wrong for ROMs linked
+    # at 0x8000. Build from the IHX's own base address, then pad to the
+    # requested image size. A ROM that overflows its size is a hard error:
+    # trimming it silently drops code and initialization data.
+    if VAR['BIN_SIZE'] is not None:
+        size = int(str(VAR['BIN_SIZE']), 16)
+        with open(source, 'rb') as f:
+            data = bytearray(f.read())
+        if len(data) < size:
+            data.extend(b'\xff' * (size - len(data)))
+        elif len(data) > size:
+            if VAR['PROJECT_TYPE'] == 'ROM':
+                raise Exception(
+                    'ROM image is {} bytes but ROM_SIZE is {} bytes ({} bytes overflow); '
+                    'the linker placed code or initialization data outside the ROM'.format(
+                        len(data), size, len(data) - size))
+            data = data[:size]
+        if VAR['PROJECT_TYPE'] == 'ROM' and data[:2] != b'AB':
+            raise Exception('ROM header missing after hex2bin (expected AB)')
+        with open(source, 'wb') as f:
+            f.write(data)
+        debug(VAR['DBG_EXTROVERT'], 'Trimmed/padded binary to {} bytes.'.format(size))
+
     debug(VAR['DBG_EXTROVERT'], 'Moving binary from "{}" to "{}"...'.format(source, target))
     os.rename(source, target)
         

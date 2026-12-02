@@ -1,6 +1,13 @@
-# ANSDMP v0.10
+# ANSDMP v0.20
 
-(c)2019 - 2022 Oduvaldo Pavan Junior - ducasp@gmail.com
+(c)2019 - 2026 Oduvaldo Pavan Junior - ducasp@gmail.com
+
+# RELEASE v0.20
+
+    - New version integrating MSX2ANSI v1.8 that has several fixes as well
+      as adding full Blink Support (always regular speed, fast speed blink
+      will work as regular due to only having two pages to switch to create
+      the blink effect).
 
 # FIRST RELEASE v0.10
 
@@ -27,7 +34,13 @@ serve as an example of usage of MSX2ANSI sdcc library.
 
 ansdmp filename.ext
 
+ANSDMP requires MSX2ANSI v1.8, which adds blink support.
+
 ***IMPORTANT COMPILATION NOTES***
+
+Compile and link with `--sdcccall 0`. SDCC 4.5 defaults to `sdcccall(1)`,
+which is incompatible with the Fusion-C libraries and makes `DosCall` fail
+with a bogus user error. The project file already includes this option.
 
 Remember to copy the files in fusion-c\lib and fusion-c\header to your fusion-c
 lib and header folders!

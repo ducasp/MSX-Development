@@ -5,7 +5,7 @@
 --   Light version for embedded ROM
 --   Revision 0.60
 --
--- Copyright (c) 2019-2024 Oduvaldo Pavan Junior ( ducasp@gmail.com )
+-- Copyright (c) 2019-2026 Oduvaldo Pavan Junior ( ducasp@gmail.com )
 -- All rights reserved.
 --
 -- Redistribution and use of this source code or any derivative works, are
@@ -37,9 +37,136 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdarg.h>
 #include "asm.h"
 #include "UnapiHelper.h"
 #include "msx2ansi.h"
+
+/*
+ * Compact sprintf for the 16 KB ROM build.
+ *
+ * The stock SDCC sprintf pulls in printf_large.rel (~2.7 KB), which no
+ * longer fits now that the MSX2ANSI ROM library includes blink support.
+ * This replacement covers the formats used by this ROM:
+ *   %s, %u, %d/%i, %x, %c and %%
+ * It does not support width, precision or long arguments.
+ */
+static char *RomAppendUInt(char *p, unsigned int value)
+{
+    char buffer[6];
+    unsigned char count = 0;
+
+    do
+    {
+        buffer[count++] = (char)('0' + (value % 10));
+        value /= 10;
+    } while (value != 0);
+
+    while (count != 0)
+    {
+        *p++ = buffer[--count];
+    }
+
+    return p;
+}
+
+static char *RomAppendHex(char *p, unsigned int value)
+{
+    char buffer[4];
+    unsigned char count = 0;
+
+    do
+    {
+        unsigned char digit = (unsigned char)(value & 0x0F);
+        buffer[count++] = (char)(digit < 10 ? ('0' + digit) : ('a' + digit - 10));
+        value >>= 4;
+    } while (value != 0);
+
+    while (count != 0)
+    {
+        *p++ = buffer[--count];
+    }
+
+    return p;
+}
+
+int sprintf(char *out, const char *format, ...)
+{
+    va_list args;
+    char *p = out;
+
+    va_start(args, format);
+
+    while (*format != '\0')
+    {
+        if (*format != '%')
+        {
+            *p++ = *format++;
+            continue;
+        }
+
+        format++;
+        switch (*format)
+        {
+            case 's':
+            {
+                char *s = va_arg(args, char *);
+                while (*s != '\0')
+                {
+                    *p++ = *s++;
+                }
+                break;
+            }
+            case 'u':
+                p = RomAppendUInt(p, va_arg(args, unsigned int));
+                break;
+            case 'd':
+            case 'i':
+            {
+                int value = va_arg(args, int);
+                unsigned int magnitude;
+
+                if (value < 0)
+                {
+                    *p++ = '-';
+                    magnitude = (unsigned int)(-(value + 1)) + 1u;
+                }
+                else
+                {
+                    magnitude = (unsigned int)value;
+                }
+                p = RomAppendUInt(p, magnitude);
+                break;
+            }
+            case 'x':
+                p = RomAppendHex(p, va_arg(args, unsigned int));
+                break;
+            case 'c':
+                *p++ = (char)va_arg(args, int);
+                break;
+            case '%':
+                *p++ = '%';
+                break;
+            default:
+                *p++ = '%';
+                if (*format != '\0')
+                {
+                    *p++ = *format;
+                }
+                break;
+        }
+
+        if (*format != '\0')
+        {
+            format++;
+        }
+    }
+
+    *p = '\0';
+    va_end(args);
+
+    return (int)(p - out);
+}
 
 unapi_code_block helperCodeBlock;
 Z80_registers helperRegs; //auxiliary structure for asm function calling

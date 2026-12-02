@@ -10,7 +10,7 @@ My setup to build is:
 
 - Windows PC
 - Visual Studio Community Edition
-- SDCC 4.3 stable released
+- SDCC 4.5.0 stable released
 - Danilo Angelo MSX Templates for VisualStudio ( https://github.com/DamnedAngel/MSX-Templates-for-VisualStudio )
 
 ***LIBRARIES***
@@ -21,3 +21,27 @@ The following libraries and their headers are included:
       library using old SDCC calling convetion
 	- Oduvaldo & Tobias Keizer MSX2ANSI.LIB ( https://github.com/ducasp/MSX-Development/tree/master/SDCC/MSX2ANSI ),
       a specific version to be used in ROMs was made and used
+
+***CURRENT BUILD NOTES (2026-12)***
+
+- Tested with SDCC 4.5.0 and SDCCCALL=1.
+- make.py finds hex2bin in PATH, then at C:\fusion-c\hex2bin.exe. Set the
+  HEX2BIN environment variable to override the location.
+- The MSX2ANSI ROM library copies a 381-byte data block to 0xC002. The
+  TELNET ROM reserves 390 bytes (`btReservedMemory[390]`) and calls
+  `EnableBlink(1)` before `AnsiInit()`.
+- The Z80 linker warns when the new-ABI C objects are linked with the
+  marker-less `asm.lib`. `make.py` now tolerates only those conflict warnings
+  when the IHX is produced; undefined globals and real linker errors still
+  fail the build.
+- `UnapiHelper.c` provides a compact `sprintf` for `%s`, `%u`, `%d`/`%i`,
+  `%x`, `%c` and `%%`. It replaces SDCC's `sprintf`/`printf_large`, which is
+  too large for the 16 KB ROM now that MSX2ANSI includes blink support.
+- `make.py` runs `hex2bin` without `-l` and pads the result to `ROM_SIZE`.
+  `hex2bin -l` starts its range at address 0, which drops the `AB` header at
+  0x8000 and produces an invalid ROM. If a ROM image exceeds `ROM_SIZE`,
+  `make.py` fails instead of silently trimming it.
+- For a UNAPI-free ANSI test ROM, add `-DANSI_TEST` to
+  `COMPILER_EXTRA_DIRECTIVES` and rebuild. `telnetrom.c` then uses a test
+  `main` that dumps the v2.00 banner, ruler, space field, colours,
+  attributes and ASCII map, then loops.

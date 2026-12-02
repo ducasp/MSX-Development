@@ -1,9 +1,17 @@
-# TELNET v1.34
+# TELNET v2.00
 
-(c)2019-2020 Oduvaldo Pavan Junior - ducasp@gmail.com
+(c)2019-2026 Oduvaldo Pavan Junior - ducasp@gmail.com
 
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/R6R2BRGX6)
+
+# CHANGELOG v2.00
+    - Added the b switch to disable blink support for faster rendering.
+    - ANSI rendering now requires 128KB VRAM because the V9938 interleaves
+      accesses between its two 64KB banks. MSX2 machines with 64KB VRAM fall
+      back to SCREEN 0 at 80 columns with the CP437 font.
+    - Removed the HispaMSX anniversary prompt; TELNET now connects directly.
+    - Updated version and copyright.
 
 # CHANGELOG v1.34
     - HispaMSX BBS is celebrating its 15th anniversary! So do we, this version

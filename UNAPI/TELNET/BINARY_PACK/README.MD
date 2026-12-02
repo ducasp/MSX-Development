@@ -1,14 +1,23 @@
 # TELNET BINARY PACK
 
-(c)2019-2020 Oduvaldo Pavan Junior - ducasp@gmail.com
+(c)2019-2026 Oduvaldo Pavan Junior - ducasp@gmail.com
 
-This pack includes TELNET as well as its readme file
+This pack includes the TELNET binary and its readme file.
 
-If you have a MSX2 or better, ANSI will work. It is automatic, don't worry.
+# TELNET v2.00
 
-# TELNET v1.34
+(c)2019-2026 Oduvaldo Pavan Junior - ducasp@gmail.com
 
-(c)2019-2020 Oduvaldo Pavan Junior - ducasp@gmail.com
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/R6R2BRGX6)
+
+# CHANGELOG v2.00
+    - Added the b switch to disable blink support for faster rendering.
+    - ANSI rendering now requires 128KB VRAM because the V9938 interleaves
+      accesses between its two 64KB banks. MSX2 machines with 64KB VRAM fall
+      back to SCREEN 0 at 80 columns with the CP437 font.
+    - Removed the HispaMSX anniversary prompt; TELNET now connects directly.
+    - Updated version and copyright.
 
 # CHANGELOG v1.34
     - HispaMSX BBS is celebrating its 15th anniversary! So do we, this version
@@ -43,7 +52,7 @@ If you have a MSX2 or better, ANSI will work. It is automatic, don't worry.
     - New version of MSX2ANSI library allows to disable cursor while rendering
       text, this should get better speed on a few scenarios and a smoother 
       screen rendering without cursor going all over the place during animation
-    - Dedicated to the memory of GZip
+    - Dedicated to the memory of GZip 
       
 # CHANGELOG v1.31
     - General code cleaning. Removing unused variables, made the negotiation

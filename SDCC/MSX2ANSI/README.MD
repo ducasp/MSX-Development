@@ -6,24 +6,67 @@ MSX2ANSI is based on ANSI-DRV.BIN, an amazing piece of software by Tobias Keizer
 
 It is a very, very, very fast ANSI COLOR Text Rendering engine for MSX2 and beyond.
 
-It is a SDCC library that can be freely used on any MSX2 or higher project. :)
+It is an SDCC library that can be freely used on any MSX2 or higher project. :)
 
 It has the following features:
 
 - Supports all ANSI commands expected for a 16 color ANSI terminal, as defined
-  in http://ansi-bbs.org/ansi-bbs-core-server.html (even though it supports all
-  commands, it doesn't support all renditions modes, Dim intensity and Blink 
-  are not supported and won't change rendition), blink might be supported at
-  some point, but faint won't ever be supported (G6 mode of V9938 is needed and
-  it only supports a 16 colors palette, we would need at least 24 colors 
-  palette for that extra set of colors)
+  in http://ansi-bbs.org/ansi-bbs-core-server.html. Bold, reverse, concealed
+  and blink are supported. Faint is not supported: G6 mode has a 16 color
+  palette and faint would need at least 24 colors.
+- Supports SGR 90-97 and 100-107 bright colors by selecting palette entries
+  8-15. It does not redefine the palette.
+- Supports SGR 5/6/25 blink using V9938 page alternation. SGR 6 rapid blink
+  uses the same 0.5 s hardware rate. The sprite cursor is hidden while blink
+  is active and restored when the last blinking cell is cleared.
+- Supports `?25l` and `?25h` cursor visibility.
+- Consumes OSC, DCS, APC and PM payloads instead of printing them.
 - Supports some VT-52 terminal commands
 - Supports attaching a callback function to handle sending cursor position information
 - Supports a sprite cursor
 
-As an usage example, check my TELNET terminal source code:
+Usage examples:
 
-https://github.com/ducasp/MSX-Development/tree/master/UNAPI/TELNET
+- ANSDMP (RAM library test runner):
+  https://github.com/ducasp/MSX-Development/tree/master/SDCC/ANSDMP
+- TELNET (RAM library):
+  https://github.com/ducasp/MSX-Development/tree/master/UNAPI/TELNET
+- TELNET ROM (ROM library):
+  https://github.com/ducasp/MSX-Development/tree/master/UNAPI/TELNET%20ROM
+
+# MSX2ANSI v1.8:
+
+This version adds the ANSI-BBS features and parser fixes below. The suite now
+has 55 tests, including bright-color, blink, cursor-visibility and wrapped
+scroll cases.
+
+- Bright foreground and background: SGR 90-97 and 100-107 select palette
+  entries 8-15 without redefining the palette.
+- Blink: SGR 5/6/25 alternates between page 0 and a shadow page. SGR 6 rapid
+  blink is rendered at the same 0.5 s rate. Page 1 holds the blink-off image,
+  so each cell keeps its own text color and background. The sprite cursor is
+  hidden while blink is active and restored when the last blinking cell is
+  cleared.
+- `EnableBlink` and `AnsiSetBlink` set the blink mode before `AnsiInit`. 0
+  disables blink and any nonzero value enables it. The library does not
+  initialize the setting, so call it to guarantee the mode you want. ANSDMP
+  calls `EnableBlink(1)` so the blink tests run with a known setting.
+- `?25l` and `?25h` hide and show the cursor.
+- OSC, DCS, APC and PM strings are consumed instead of printed.
+- SGR 7/27 keeps the logical foreground and background when colors change
+  while reverse is active.
+- Parser hardening: 32-byte command buffer with a hard limit, bounded
+  parameters, ANSI defaults for zero/omitted values, EL/ED fixes, SGR 22/28,
+  safe handling of 38/48 extended colors, SU/SD cursor refresh, and a safe
+  default callback.
+
+The ROM variant copies a 381-byte RAM data block to `0xC002`. Reserve 390
+bytes there (`0xC002`-`0xC187`); the block itself ends at `0xC17E`.
+`BlinkEnabled` is at `0xC17F`, outside the copied block, so call `EnableBlink`
+before `AnsiInit` in ROM builds. If it is never called, the value is not
+initialized and the library does not guarantee blink on or off. The TELNET ROM
+example still reserves only 316 bytes (`0xC002`-`0xC13D`), so it must be
+expanded before it uses this library.
 
 # MSX2ANSI v1.7: 
 

@@ -2,9 +2,9 @@
 --
 -- telnet.h
 --   Simple TELNET client using UNAPI for MSX.
---   Revision 1.00 for ROM
+--   Revision 2.00 for ROM
 --
--- Copyright (c) 2019-2024 Oduvaldo Pavan Junior ( ducasp@gmail.com )
+-- Copyright (c) 2019-2026 Oduvaldo Pavan Junior ( ducasp@gmail.com )
 -- All rights reserved.
 --
 -- Redistribution and use of this source code or any derivative works, are
@@ -38,6 +38,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+//MSX BIOS work area used to detect the machine generation
+__at 0x002D unsigned char ucMSXVer;
 
 //Defines for TELNET negotiations
 //Telnet Protocol Definitions
@@ -88,12 +91,12 @@ const unsigned char ucTTYPE2[] = {IAC, SB, CMD_TTYPE, IS, 'A', 'N', 'S', 'I', IA
 const unsigned char ucCrLf[3]="\r\n"; //auxiliary
 
 //Versions
-const char ucSWInfoANSI[] = "\x1b[31m> MSX UNAPI TELNET ROM Client v1.00 <\r\n (c) 2024 Oduvaldo Pavan Junior - ducasp@gmail.com\x1b[0m\r\n\r\nWhile connected press:\r\nF2 - Change echo settings\r\nF3 - Toggle Cr or Cr/Lf\r\nF5 - Disconnect and return to main menu\r\n\r\n";
+const char ucSWInfoANSI[] = "\x1b[31m> MSX UNAPI TELNET ROM Client v2.00 <\r\n (c) 2026 Oduvaldo Pavan Junior - ducasp@gmail.com\x1b[0m\r\n\r\nWhile connected press:\r\nF2 - Change echo settings\r\nF3 - Toggle Cr or Cr/Lf\r\nF5 - Disconnect and return to main menu\r\n\r\n";
 const char ucOptionMenu[] = "1 - Connect to HispaMSX BBS\r\n2 - Connect to Sotano MSX BBS\r\n3 - Connect to Terra Brasilis BBS\r\n4 - Enter server name and port to connect to\r\n\r\n";
 
 // Leave this here and do not allocate anything not constant before this, so SDCC will allocate
-// 0xC002 to 0xC13D, we will use it for msx2ansi
-byte btReservedMemory[316];
+// 0xC002 to 0xC187, we will use it for msx2ansi
+byte btReservedMemory[390];
 
 // Will hold the data to send on arrow keys
 unsigned char ucCursor_Up[4];

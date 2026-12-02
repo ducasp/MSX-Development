@@ -1,0 +1,25 @@
+{
+  "label": "after-blink-final",
+  "created": "2026-12-01T15:47:00",
+  "repoRoot": "C:\\git\\MSX-Development",
+  "files": [
+    {
+      "name": "ANSDMP.COM",
+      "source": "C:\\git\\MSX-Development\\SDCC\\ANSDMP\\bin\\Release\\ANSDMP.com",
+      "size": 12053,
+      "sha256": "4CFF28F47A9C6CA02269EE3956155493CEFC625D2ED8E7FDA8B41999150A1F1E"
+    },
+    {
+      "name": "msx2ansi.lib",
+      "source": "C:\\git\\MSX-Development\\SDCC\\MSX2ANSI\\msx2ansi.lib",
+      "size": 69400,
+      "sha256": "85C6F34903A36DC2B20E4DC7E2A8D6E75899719820C5CF7023C0C5DF4AA9F8D1"
+    },
+    {
+      "name": "msx2ansirom.lib",
+      "source": "C:\\git\\MSX-Development\\SDCC\\MSX2ANSI\\msx2ansirom.lib",
+      "size": 62072,
+      "sha256": "62DCF9ABB442D13AB33A234CFA6C10C19976BC5A73B48AD58E1E8709C1C3D24B"
+    }
+  ]
+}

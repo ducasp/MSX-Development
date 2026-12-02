@@ -15,6 +15,7 @@
 					<Add option="--out-fmt-ihx" />
 					<Add option="--no-std-crt0" />
 					<Add option="-mz80" />
+					<Add option="--sdcccall 0" />
 					<Add option="--opt-code-speed" />
 					<Add option="--verbose" />
 					<Add option="--code-loc 0x180 --data-loc 0x0 --disable-warning 196  --allow-unsafe-read" />

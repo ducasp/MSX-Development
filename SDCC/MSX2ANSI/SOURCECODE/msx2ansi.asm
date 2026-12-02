@@ -1,4 +1,4 @@
-; MSX2ANSI ANSI V9938 Library v.1.7
+; MSX2ANSI ANSI V9938 Library v.1.8
 ;
 ; Original Code by Tobias Keizer (ANSI-DRV.BIN)
 ; Tobias has made this great piece of code and most of what is in it has been
@@ -18,6 +18,19 @@
 ; credits to the original authors
 ;
 ; Changelog:
+;
+; v1.8 (2026-11):
+; - ANSI_S enlarged to 32 bytes; hard bounds check; PRM 16 bytes; PST zeroed
+; - Empty parameter fields, 0 defaults, >3 digit saturation, screen-bound clamps
+; - EL2 no longer moves cursor; EL1/ED1 include cursor cell; ED/EL unknown modes ignored
+; - SGR 22/28 added; 38/48 extended colors ignored safely
+; - SU/SD refresh cursor Y after R#23 change; ClearBlock guards C=0
+; - Callback vector defaults to a safe RET; NULL AnsiCallBack unregisters
+; - SGR 90-97 and 100-107 select bright palette entries 8-15
+; - SGR 5/6/25 blink uses page 0/1 alternation and a full shadow page
+; - EnableBlink and AnsiSetBlink set blink mode; call before AnsiInit
+; - ?25l/?25h cursor visibility; OSC/DCS/APC/PM payloads are consumed
+; - SGR 7/27 color changes use the logical foreground/background
 ;
 ; v1.7:
 ; OPJ - Minor improvments on unnecessary returns and unnecessary loading of
@@ -134,6 +147,19 @@ _AnsiInit::
 	RET
 
 
+; EnableBlink - L: 0 disables blink, any other value enables it
+;
+; void EnableBlink(unsigned char ucEnable) __z88dk_fastcall
+;
+; Call this before AnsiInit. The library does not initialize BlinkEnabled;
+; call it to guarantee the blink mode you want.
+_EnableBlink::
+_AnsiSetBlink::
+	LD	A,L
+	LD	(#BlinkEnabled),A
+	RET
+
+
 ; AnsiFinish needs no parameters
 ;
 ; Will restore MSX to Screen 0 and restore original palette
@@ -200,6 +226,13 @@ EndBuffer:
 ;
 ; void AnsiCallBack(unsigned int uiCallBackAddress) __z88dk_fastcall
 _AnsiCallBack::
+	LD	A,H
+	OR	L
+	JR	NZ,AnsiCallBack.SET
+	XOR	A
+	LD	(#ANSI_CB),A			; NULL callback: unregister
+	RET
+AnsiCallBack.SET:
 	LD	(#ANSI_CGP.CALL_VEC + 1),HL	; Load the callback function address
 	LD	A,#0x01					
 	LD	(#ANSI_CB),A			; Flag that have a callback function
@@ -277,24 +310,89 @@ BufferChar.ESC:
 	LD	(#ANSI_P),HL			; Save in the pointer 
 	RET							; Done for now
 BufferChar.CNT:	
+	CP	#0xFA
+	JP	Z,BufferChar.STR.ESC	; DCS/APC/PM, ESC seen
+	CP	#0xFB
+	JP	Z,BufferChar.OSC.ESC	; OSC, ESC seen
+	CP	#0xFC
+	JP	Z,BufferChar.OSC		; OSC string
+	CP	#0xFD
+	JP	Z,BufferChar.STR		; DCS/APC/PM string
+	CP	#0xFE
+	JR	Z,BufferChar.ESCINT	; ESC + intermediate, waiting for final
+	CP	#0xFF
+	JR	Z,BufferChar.DISCARD	; Oversized sequence, ignore until final
 	LD	HL,(#ANSI_P)			; Current buffer free position
 	CP	#27						; was ESC last byte?
 	JR	Z,BufferChar.CH2		; Yes, check position 2
 	; No
 	CP	#'x'					; ESC x?
-	JR	Z,BufferChar.X			; Let's check if it is a parameter we know what to do
+	JP	Z,BufferChar.X			; Let's check if it is a parameter we know what to do
 	CP	#'y'					; ESC y?
-	JR	Z,BufferChar.Y			; Let's check if it is a parameter we know what to do
+	JP	Z,BufferChar.Y			; Let's check if it is a parameter we know what to do
 	LD	A,C						; Restore character
+	PUSH	HL
+	LD	DE,#ANSI_S+31			; Reserve last byte for terminating zero
+	OR	A
+	SBC	HL,DE
+	POP	HL
+	JR	NC,BufferChar.OVF		; Buffer full, discard this sequence
 	LD	(HL),A					; Store in buffer
 	INC	HL
 	LD	(#ANSI_P),HL			; new buffer position
-	CP	#48
-	JR	C,BufferChar.END		; Character is less than '0', not a parameter I understand, so finished buffering code
-	; No, '0' or greater
+	CP	#0x20
+	JR	C,BufferChar.END		; Control byte ends the sequence
 	CP	#'@'
-	JR	NC,BufferChar.END		; If A > '@' not a parameter I understand, so finished buffering code
-	;Otherwise it is between 0 and ; so ESC command has not finished yet
+	JR	NC,BufferChar.END		; Final byte ends the sequence
+	; 0x20-0x3F: intermediate/parameter byte, keep buffering
+	RET
+BufferChar.OVF:
+	LD	A,C
+	CP	#27
+	JR	Z,BufferChar.OVF.ESC
+	CP	#'@'
+	JR	NC,BufferChar.OVF.CLEAR
+	LD	A,#0xFF
+	LD	(#ANSI_M),A				; Discard until final byte
+	RET
+BufferChar.OVF.ESC:
+	XOR	A
+	LD	(#ANSI_M),A
+	LD	A,C
+	JP	BufferChar.ESC			; Start a new sequence
+BufferChar.OVF.CLEAR:
+	XOR	A
+	LD	(#ANSI_M),A
+	RET
+BufferChar.ESCINT:
+	LD	A,C
+	CP	#27
+	JP	Z,BufferChar.OVF.ESC	; New escape aborts the pending one
+	LD	HL,(#ANSI_P)
+	LD	A,C
+	PUSH	HL
+	LD	DE,#ANSI_S+31
+	OR	A
+	SBC	HL,DE
+	POP	HL
+	JR	NC,BufferChar.OVF
+	LD	(HL),A
+	INC	HL
+	LD	(#ANSI_P),HL
+	LD	A,C
+	CP	#0x20
+	JR	C,BufferChar.END		; Control ends the sequence
+	CP	#0x30
+	RET	C						; Another intermediate byte
+	JP	BufferChar.END			; Final byte (0x30-0x7E) ends it
+BufferChar.DISCARD:
+	LD	A,C
+	CP	#27
+	JR	Z,BufferChar.OVF.ESC
+	CP	#'@'
+	RET	C
+	XOR	A
+	LD	(#ANSI_M),A				; Final byte found, resume normal processing
 	RET
 BufferChar.END:	
 	XOR	A
@@ -307,13 +405,28 @@ BufferChar.CH2:
 	LD	A,C						; Restore char
 	LD	(HL),A					; Store it
 	INC	HL						; Increment pointer
+	CP	#0x5D					; ESC ] OSC
+	JR	Z,BufferChar.OSC.START
+	CP	#0x50					; ESC P DCS
+	JR	Z,BufferChar.STR.START
+	CP	#0x5F					; ESC _ APC
+	JR	Z,BufferChar.STR.START
+	CP	#0x5E					; ESC ^ PM
+	JR	Z,BufferChar.STR.START
 	CP	#'['					; Just deal with ESC[ commands, other commands not supported at this moment
-	JR	NZ,BufferChar.XorY		; So if the second character is not [, check if it is x or y
-BufferChar.CH2a:	
+	JR	Z,BufferChar.CH2a		; So if the second character is [, check if it is x or y
+	CP	#0x20					; ISO-2022 / ESC intermediate byte
+	JR	C,BufferChar.XorY
+	CP	#0x30
+	JR	NC,BufferChar.XorY
+	LD	A,#0xFE
+	LD	(#ANSI_M),A				; ESC + intermediate: wait for 0x30-0x7E final
+	LD	(#ANSI_P),HL			; Save pointer
+	RET
+BufferChar.CH2a:
 	LD	(#ANSI_M),A				; Ok, now we are gathering parameters for the command
 	LD	(#ANSI_P),HL			; Save pointer
 	RET							; Done
-
 BufferChar.XorY:	
 	CP	#'x'					; modify cursor behavior / disable?	
 	JR	Z,BufferChar.CH2a		; So if the second character is x, let's move on
@@ -339,6 +452,58 @@ BufferChar.Y.END:
 	INC	HL
 	LD	(#ANSI_P),HL			; new buffer position
 	JR	BufferChar.END			; not a parameter I understand, so print on the screen
+
+
+BufferChar.OSC.START:
+	LD	A,#0xFC
+	LD	(#ANSI_M),A
+	RET
+BufferChar.STR.START:
+	LD	A,#0xFD
+	LD	(#ANSI_M),A
+	RET
+BufferChar.OSC:
+	LD	A,C
+	CP	#7						; OSC can end with BEL
+	JR	Z,BufferChar.STR.END
+	CP	#27						; or ESC \ (ST)
+	JR	Z,BufferChar.OSC.ESC.SET
+	RET
+BufferChar.OSC.ESC.SET:
+	LD	A,#0xFB
+	LD	(#ANSI_M),A
+	RET
+BufferChar.STR:
+	LD	A,C
+	CP	#27						; DCS/APC/PM end with ESC \ (ST)
+	JR	Z,BufferChar.STR.ESC.SET
+	RET
+BufferChar.STR.ESC.SET:
+	LD	A,#0xFA
+	LD	(#ANSI_M),A
+	RET
+BufferChar.OSC.ESC:
+	LD	A,C
+	CP	#0x5C					; backslash completes ST
+	JR	Z,BufferChar.STR.END
+	CP	#27
+	RET	Z
+	LD	A,#0xFC
+	LD	(#ANSI_M),A
+	RET
+BufferChar.STR.ESC:
+	LD	A,C
+	CP	#0x5C
+	JR	Z,BufferChar.STR.END
+	CP	#27
+	RET	Z
+	LD	A,#0xFD
+	LD	(#ANSI_M),A
+	RET
+BufferChar.STR.END:
+	XOR	A
+	LD	(#ANSI_M),A
+	RET
 
 
 ; AnsiPrint - will proccess and print the string whose address is in HL (zero terminated)
@@ -446,11 +611,55 @@ EscapeCode:
 	JP	Z,VT100_SCP
 	CP	#'8'
 	JP	Z,VT100_RCP
+	; ISO-2022 / ESC + intermediate(s) + final: consume up to the final
+	CP	#0x20
+	JR	C,EscapeCode.DONE
+	CP	#0x30
+	JR	NC,EscapeCode.DONE
+EscapeCode.CONSUME:
+	LD	A,(HL)
+	OR	A
+	JR	Z,EscapeCode.DONE
+	INC	HL
+	CP	#0x20
+	JR	C,EscapeCode.DONE
+	CP	#0x30
+	JR	C,EscapeCode.CONSUME
+EscapeCode.DONE:
 	JP	PrintText.RLP
 
 
 Parameters:
 	LD	(#OrgAddress),HL
+	LD	A,(HL)
+	CP	#'?'
+	JR	NZ,Parameters.NormalParse
+	INC	HL
+	LD	A,(HL)
+	CP	#'2'
+	JR	NZ,Parameters.SKIP
+	INC	HL
+	LD	A,(HL)
+	CP	#'5'
+	JR	NZ,Parameters.SKIP
+	INC	HL
+	LD	A,(HL)
+	CP	#'l'
+	JR	Z,Parameters.PRIVATE.OFF
+	CP	#'h'
+	JR	Z,Parameters.PRIVATE.ON
+	JR	Parameters.SKIP
+Parameters.PRIVATE.OFF:
+	INC	HL
+	LD	(#EndAddress),HL
+	CALL	VT52_DISCURSOR
+	JP	Parameters.ERR
+Parameters.PRIVATE.ON:
+	INC	HL
+	LD	(#EndAddress),HL
+	CALL	VT52_ENCURSOR
+	JP	Parameters.ERR
+Parameters.NormalParse:
 	LD	DE,#Parameters.PRM
 	LD	(#Parameters.PPT),DE
 	XOR	A
@@ -461,12 +670,21 @@ Parameters.RLP:
 Parameters.SCN:	
 	LD	A,(HL)
 	INC	HL
+	LD	B,A
 	CP	#';'
 	JR	Z,Parameters.END
 	CP	#'0'
 	JR	C,Parameters.END
-	CP	#'@'
+	CP	#'9'+1
 	JR	NC,Parameters.END
+	CP	#'0'
+	JR	NZ,Parameters.SCN.STORE
+	LD	A,C
+	OR	A
+	JR	NZ,Parameters.SCN.STORE
+	JR	Parameters.SCN			; Skip leading zeros
+Parameters.SCN.STORE:
+	LD	A,B
 	INC	C
 	LD	(DE),A
 	INC	DE
@@ -475,22 +693,35 @@ Parameters.END:
 	LD	(#Parameters.TRM),A		; SAVE TERMINATING CHAR
 	LD	A,C
 	OR	A
-	JR	Z,Parameters.SETOMT
+	JR	Z,Parameters.SETZERO
 	CP	#1
 	JR	Z,Parameters.RD1		; READ ONE DIGIT
 	CP	#2
 	JR	Z,Parameters.RD2		; READ TWO DIGITS
 	CP	#3
 	JR	Z,Parameters.RD3		; READ THREE DIGITS
-	; More than three digits, just ignore for now
-	PUSH	AF
-	LD	A,#'?'					; A command we do not support to make sure this is ignored
-	LD	(#Parameters.TRM),A		; TERMINATING CHARACTER
-	POP	AF
+	LD	A,#255					; More than three digits: saturate
 	JR	Parameters.SET
+Parameters.SETZERO:
+	XOR	A						; Empty field is a 0 parameter
+	JR	Parameters.SET
+Parameters.SKIP:
+	LD	A,(HL)
+	INC	HL
+	OR	A
+	JR	Z,Parameters.SKIP.ABORT
+	CP	#'@'
+	JR	C,Parameters.SKIP
+	CP	#'~'+1
+	JR	NC,Parameters.SKIP
+	LD	(#EndAddress),HL
+	JP	Parameters.ERR
+Parameters.SKIP.ABORT:
+	DEC	HL
+	LD	(#EndAddress),HL
+	JP	Parameters.ERR
 Parameters.ERR:
 	LD	HL,(#EndAddress)		; Do not print sequences we do not handle
-	XOR	A
 	JP	PrintText.RLP
 Parameters.RD1:	
 	LD	A,(#Parameters.PST)
@@ -511,6 +742,19 @@ Parameters.RD2:
 	JR	Parameters.SET
 Parameters.RD3:	
 	LD	A,(#Parameters.PST)
+	CP	#'2'
+	JR	C,Parameters.RD3.CALC
+	JR	NZ,Parameters.RD3.SAT
+	LD	A,(#Parameters.PST+1)
+	CP	#'6'
+	JR	NC,Parameters.RD3.SAT
+	CP	#'5'
+	JR	NZ,Parameters.RD3.CALC
+	LD	A,(#Parameters.PST+2)
+	CP	#'6'
+	JR	NC,Parameters.RD3.SAT
+Parameters.RD3.CALC:
+	LD	A,(#Parameters.PST)
 	SUB	#48
 	ADD	A,A
 	LD	C,A
@@ -530,13 +774,26 @@ Parameters.RD3:
 	LD	A,(#Parameters.PST+2)
 	SUB	#48
 	ADD	A,C
+	JR	Parameters.SET
+Parameters.RD3.SAT:
+	LD	A,#255					; Saturate 256-999
+	JR	Parameters.SET
 Parameters.SET:
+	PUSH	AF
+	LD	A,(#Parameters.PCT)		; PARAMETER COUNT
+	CP	#16
+	JR	NC,Parameters.SETFULL
+	POP	AF
 	LD	DE,(#Parameters.PPT)	; PARAMETER POINTER
 	LD	(DE),A
 	INC	DE
 	LD	(#Parameters.PPT),DE
 	LD	A,(#Parameters.PCT)		; PARAMETER COUNT
 	INC	A
+	JR	Parameters.SETOMT
+Parameters.SETFULL:
+	POP	AF
+	LD	A,(#Parameters.PCT)
 Parameters.SETOMT:
 	LD	B,A
 	LD	(#Parameters.PCT),A
@@ -546,6 +803,14 @@ Parameters.SETOMT:
 	LD	(#EndAddress),HL
 	CP	#20
 	JP	C,Parameters.ERR
+	CP	#'@'
+	JP	C,Parameters.SKIP			; Intermediate/private byte: ignore sequence
+	CP	#'~'+1
+	JP	NC,Parameters.ERR
+	CALL	Parameters.Norm			; 0 defaults to 1 for numeric commands
+	LD	A,(#Parameters.PCT)
+	LD	B,A
+	LD	A,(#Parameters.TRM)
 	CP	#'H'
 	JP	Z,ANSI_CUP
 	CP	#'f'
@@ -601,6 +866,40 @@ Parameters.SETOMT:
 	JP	Parameters.ERR
 
 
+; Normalize 0 to 1 for commands whose ANSI default is 1.
+; ED/EL/SGR keep 0 because it is a valid mode/attribute there.
+Parameters.Norm:
+	LD	HL,#Parameters.D1TAB
+Parameters.Norm.SCAN:
+	LD	A,(#Parameters.TRM)
+	CP	(HL)
+	JR	Z,Parameters.Norm.DO
+	INC	HL
+	LD	A,(HL)
+	OR	A
+	JR	NZ,Parameters.Norm.SCAN
+	RET
+Parameters.Norm.DO:
+	LD	HL,#Parameters.PRM
+	LD	A,(#Parameters.PCT)
+	LD	B,A
+	OR	A
+	RET	Z
+Parameters.Norm.LOOP:
+	LD	A,(HL)
+	OR	A
+	JR	NZ,Parameters.Norm.NEXT
+	LD	(HL),#1
+Parameters.Norm.NEXT:
+	INC	HL
+	DJNZ	Parameters.Norm.LOOP
+	RET
+Parameters.D1TAB:
+	.db	#'@',#'A',#'B',#'C',#'D',#'G',#'H',#'I'
+	.db	#'L',#'M',#'P',#'R',#'S',#'T',#'X',#'Z'
+	.db	#'b',#'d',#'e',#'f',#0
+
+
 ; OPJ - Add possibility to current cursor position be sent to a callback function
 ANSI_CGP:						; ANSI Cursor Get Position
 	LD	A,B
@@ -621,26 +920,41 @@ ANSI_CGP:						; ANSI Cursor Get Position
 	INC	A
 	LD	H,A						; Row goes in H
 ANSI_CGP.CALL_VEC:
-	CALL	0					; This address will change when someone wants to receive callbacks
+	CALL	ANSI_CGP.NO_CALLBACK	; This address will change when someone wants to receive callbacks
 ANSI_CGP.END:	
 	LD	HL,(#EndAddress)
 	JP	PrintText.RLP
+ANSI_CGP.NO_CALLBACK:
+	RET
 
 
 ANSI_CUP:						; ANSI Cursor Position
 	LD	A,B
 	OR	A
 	JR	Z,ANSI_CUP.HOM
+	; Row = PRM[0]-1, clamp 0-24
+	LD	A,(#Parameters.PRM+0)
 	DEC	A
-	JR	Z,ANSI_CUP.ROW
+	CP	#25
+	JR	C,ANSI_CUP.ROWOK
+	LD	A,#24
+ANSI_CUP.ROWOK:
+	LD	(#CursorRow),A
+	; Column defaults to 1 when omitted; clamp 0-79
+	LD	A,B
+	CP	#2
+	JR	C,ANSI_CUP.COL0
 	LD	A,(#Parameters.PRM+1)
 	DEC	A
+	CP	#80
+	JR	C,ANSI_CUP.COLOK
+	LD	A,#79
+ANSI_CUP.COLOK:
 	LD	(#CursorCol),A
-ANSI_CUP.ROW:	
-	LD	A,(#Parameters.PRM+0)
-ANSI_CUP.ROW1:	
-	DEC	A
-	LD	(#CursorRow),A
+	JR	ANSI_CUP.RET
+ANSI_CUP.COL0:
+	XOR	A
+	LD	(#CursorCol),A
 	JR	ANSI_CUP.RET
 ANSI_CUP.HOM:	
 	XOR	A
@@ -781,6 +1095,9 @@ ANSI_DCH:						; ANSI Delelete Characters
 	JP	V9938_DelChr
 ANSI_DCH.GP:	
 	LD	A,(#Parameters.PRM+0)	; Load parameter, number of characters to delete
+	LD	C,A
+	CALL	ANSI_ClampLine
+	LD	A,C
 	JP	V9938_DelChr
 
 	
@@ -825,6 +1142,7 @@ ANSI_ED:						; ANSI Erase in display
 	JR	Z,ANSI_ED.ED1
 	CP	#2
 	JR	Z,ANSI_ED.ED2
+	JP	Parameters.ERR			; Unknown ED mode, ignore
 ANSI_ED.ED0:	
 	JP	V9938_ErDis0
 ANSI_ED.ED1:	
@@ -851,11 +1169,13 @@ ANSI_EL:						; ANSI Erase in Line
 	OR	A
 	JP	Z,V9938_ErLin0
 	LD	A,(#Parameters.PRM+0)
+	OR	A
+	JP	Z,V9938_ErLin0			; ESC[0K is erase to end of line
 	CP	#1
 	JP	Z,V9938_ErLin1
 	CP	#2
 	JP	Z,V9938_ErLin2
-	JP	V9938_ErLin0
+	JP	Parameters.ERR			; Unknown EL mode, ignore
 
 ANSI_IL:
 	LD	A,B
@@ -865,8 +1185,20 @@ ANSI_IL:
 	LD	A,(#Parameters.PRM)		; Read how many Rows
 	LD	B,A
 ANSI_IL.RUN:
+	LD	A,B
+	OR	A
+	JR	NZ,ANSI_IL.HAVE
+	LD	B,#1
+ANSI_IL.HAVE:
 	LD	A,(#CursorRow)
 	LD	C,A						; Copy Origin C (CursorRow)
+	LD	A,#25
+	SUB	C						; Rows remaining including cursor row
+	CP	B
+	JR	NC,ANSI_IL.CLAMPED
+	LD	B,A						; Clamp count to remaining rows
+ANSI_IL.CLAMPED:
+	LD	A,C
 	ADD	A,B
 	CP	#25
 	JR	C,ANSI_IL.CONTINUE		; If less than 25, mean we need to move data before inserting lines
@@ -881,6 +1213,12 @@ ANSI_IL.RUN:
 	JP	ANSI_IL.END				; And done
 ANSI_IL.CONTINUE:
 	; Ok, so we will need to move, delete and clear
+	PUSH	AF
+	LD	A,C
+	PUSH	BC
+	CALL	BlinkInsertRows
+	POP	BC
+	POP	AF
 	PUSH	BC					; Save B (how many rows)
 	LD	B,A						; Copy Destination B
 	LD	A,#25					; 	(CursorRow + Rows)
@@ -905,8 +1243,20 @@ ANSI_DL:						; ANSI Delete Lines
 	LD	A,(#Parameters.PRM)		; Read how many Rows
 	LD	B,A
 ANSI_DL.RUN:
+	LD	A,B
+	OR	A
+	JR	NZ,ANSI_DL.HAVE
+	LD	B,#1
+ANSI_DL.HAVE:
 	LD	A,(#CursorRow)
 	LD	C,A						; CopyDestination C (CursorRow)
+	LD	A,#25
+	SUB	C						; Rows remaining including cursor row
+	CP	B
+	JR	NC,ANSI_DL.CLAMPED
+	LD	B,A						; Clamp count to remaining rows
+ANSI_DL.CLAMPED:
+	LD	A,C
 	ADD	A,B
 	CP	#25
 	JR	C,ANSI_DL.CONTINUE		; If number of lines to move cursor to first column and Erase Display 0, then return cursor
@@ -920,6 +1270,12 @@ ANSI_DL.RUN:
 	JP	ANSI_DL.END				; And done
 ANSI_DL.CONTINUE:
 	; Ok, so we will need to move, delete and clear
+	PUSH	AF
+	LD	A,C
+	PUSH	BC
+	CALL	BlinkDeleteRows
+	POP	BC
+	POP	AF
 	PUSH	BC					; Save B (how many rows)
 	LD	B,A						; Copy Source B
 	LD	A,#26					; 	(CursorRow + Rows)
@@ -976,18 +1332,41 @@ ANSI_ECH:						; ANSI Erase Character
 	LD	C,#1					; No parameter means erase one character
 	OR	A
 	JR	Z,ANSI_ECH.DO			; No parameter, no need to calculate, just do it
-	LD	A,(#CursorCol)			
-	LD	C,A						; Cursor Position in C
 	LD	A,(#Parameters.PRM)		; How many chars to delete in A
-	ADD	C						;
-	CP	#80						; Let's check if it is lower than 80 (meaning is within our line)
-	JR	C,ANSI_ECH.SLP			; If carry, ok, within, so no need to adjust value
-	LD	A,#80					; Otherwise let's just say it is 80 to adjust value
-ANSI_ECH.SLP:
-	SUB	C						; Subtract cursor position, this will be original B or what would be the chars up to the 80th character to keep it in the same line
-	LD	C,A						; Characters to be erased in C
+	LD	C,A
+	CALL	ANSI_ClampLine
 ANSI_ECH.DO:	
 	JP	V9938_ErChar0			; Erase those characters
+
+
+ANSI_ClampLine:
+	LD	A,C
+	OR	A
+	JR	NZ,ANSI_ClampLine.NZ
+	LD	C,#1
+	RET
+ANSI_ClampLine.NZ:
+	LD	A,(#CursorCol)
+	LD	B,A
+	LD	A,#80
+	SUB	B
+	CP	C
+	RET	NC
+	LD	C,A
+	RET
+
+
+ANSI_ClampRows:
+	LD	A,B
+	OR	A
+	JR	NZ,ANSI_ClampRows.NZ
+	LD	B,#1
+	RET
+ANSI_ClampRows.NZ:
+	CP	#25
+	RET	C
+	LD	B,#25
+	RET
 
 
 ANSI_ICH:						; ANSI Insert Characters
@@ -997,6 +1376,7 @@ ANSI_ICH:						; ANSI Insert Characters
 	JR	Z,ANSI_ICH.RLP
 	LD	A,(#Parameters.PRM)
 	LD	C,A
+	CALL	ANSI_ClampLine
 ANSI_ICH.RLP:	
 	JP	V9938_InsertChars
 
@@ -1007,11 +1387,13 @@ ANSI_SD:						; ANSI Scroll Down
 	JR	Z,ANSI_SD.RLP
 	LD	A,(#Parameters.PRM)
 	LD	B,A						; Load the number of lines to scroll
+	CALL	ANSI_ClampRows
 ANSI_SD.RLP:
 	PUSH	BC
 	CALL	V9938_ScrollDown
 	POP	BC
 	DJNZ	ANSI_SD.RLP			; It's the end? No? Repeat!
+	CALL	V9938_SetCursorY		; Refresh HMMC Y/sprite after R#23 change
 	LD	HL,(#EndAddress)
 	JP	PrintText.RLP
 
@@ -1023,11 +1405,13 @@ ANSI_SU:						; ANSI Scroll Up
 	JR	Z,ANSI_SU.RLP
 	LD	A,(#Parameters.PRM)
 	LD	B,A						; Load the number of lines to scroll
+	CALL	ANSI_ClampRows
 ANSI_SU.RLP:
 	PUSH	BC
 	CALL	V9938_ScrollUp
 	POP	BC
 	DJNZ	ANSI_SU.RLP			; It's the end? No? Repeat!
+	CALL	V9938_SetCursorY		; Refresh HMMC Y/sprite after R#23 change
 	LD	HL,(#EndAddress)
 	JP	PrintText.RLP
 
@@ -1045,33 +1429,76 @@ ANSI_SGR.RLP:
 	LD	A,(DE)
 	INC	DE
 	OR	A
-	JR	Z,ANSI_SGR.RES			; RESET ATTRIBUTES
+	JP	Z,ANSI_SGR.RES			; RESET ATTRIBUTES
 	CP	#1
-	JR	Z,ANSI_SGR.BLD			; SET FONT TO BOLD
+	JP	Z,ANSI_SGR.BLD			; SET FONT TO BOLD
+	CP	#5
+	JP	Z,ANSI_SGR.BLINK		; BLINK ON
+	CP	#6
+	JP	Z,ANSI_SGR.BLINK		; RAPID BLINK -> NORMAL BLINK
 	CP	#7
-	JR	Z,ANSI_SGR.REV			; REVERSE COLORS
+	JP	Z,ANSI_SGR.REV			; REVERSE COLORS
 	CP	#8
-	JR 	Z,ANSI_SGR.CON			; CONCEALED (INVISIBLE)
+	JP 	Z,ANSI_SGR.CON			; CONCEALED (INVISIBLE)
+	CP	#22
+	JP	Z,ANSI_SGR.NRM			; NORMAL INTENSITY
+	CP	#25
+	JP	Z,ANSI_SGR.NOBLINK		; BLINK OFF
 	CP	#27
-	JR	Z,ANSI_SGR.URV			; UN-REVERSE COLORS
+	JP	Z,ANSI_SGR.URV			; UN-REVERSE COLORS
+	CP	#28
+	JP	Z,ANSI_SGR.RVL			; REVEAL
 	CP	#30
-	JR	C,ANSI_SGR.UNK			; UNKNOWN / UNSUPPORTED
+	JP	C,ANSI_SGR.UNK			; UNKNOWN / UNSUPPORTED
 	CP	#38
-	JR	C,ANSI_SGR.SFC			; SET FOREGROUND COLOR
+	JP	Z,ANSI_SGR.EXT			; EXTENDED FOREGROUND, IGNORE
+	JP	C,ANSI_SGR.SFC			; SET FOREGROUND COLOR
 	CP	#39
-	JR	Z,ANSI_SGR.RFC			; RESET FOREGROUND COLOR
+	JP	Z,ANSI_SGR.RFC			; RESET FOREGROUND COLOR
 	CP	#40
-	JR	C,ANSI_SGR.UNK			; UNKNOWN / UNSUPPORTED
+	JP	C,ANSI_SGR.UNK			; UNKNOWN / UNSUPPORTED
 	CP	#48
-	JR	C,ANSI_SGR.SBC			; SET BACKGROUND COLOR
+	JP	Z,ANSI_SGR.EXT			; EXTENDED BACKGROUND, IGNORE
+	JP	C,ANSI_SGR.SBC			; SET BACKGROUND COLOR
 	CP	#49
-	JR	Z,ANSI_SGR.RBC			; RESET BACKGROUND COLOR
+	JP	Z,ANSI_SGR.RBC			; RESET BACKGROUND COLOR
+	CP	#90
+	JP	C,ANSI_SGR.UNK
+	CP	#98
+	JP	C,ANSI_SGR.BFG			; BRIGHT FOREGROUND 90-97
+	CP	#100
+	JP	C,ANSI_SGR.UNK			; 99 IS NOT DEFINED
+	CP	#108
+	JP	C,ANSI_SGR.BBG			; BRIGHT BACKGROUND 100-107
+	JP	ANSI_SGR.UNK
 ANSI_SGR.UNK:
 	POP	BC
 	DJNZ	ANSI_SGR.RLP
 ANSI_SGR.RET:	
 	LD	HL,(#EndAddress)
 	JP	PrintText.RLP
+ANSI_SGR.EXT:
+	POP	BC						; B = remaining incl. 38/48
+	DEC	B						; consume 38/48
+	JR	Z,ANSI_SGR.RET
+	LD	A,(DE)
+	CP	#5
+	JR	Z,ANSI_SGR.EXT2
+	CP	#2
+	JR	Z,ANSI_SGR.EXT4
+	JP	ANSI_SGR.RET			; Malformed extended color: ignore rest
+ANSI_SGR.EXT2:
+	LD	C,#2
+	JR	ANSI_SGR.EXT.SKIP
+ANSI_SGR.EXT4:
+	LD	C,#4
+ANSI_SGR.EXT.SKIP:
+	INC	DE
+	DEC	B
+	JR	Z,ANSI_SGR.RET
+	DEC	C
+	JR	NZ,ANSI_SGR.EXT.SKIP
+	JP	ANSI_SGR.RLP
 ANSI_SGR.RES:					; RESET ATTRIBUTES
 	; PK: Reset text attributes, they 
 	;     are:
@@ -1086,6 +1513,7 @@ ANSI_SGR.RES:					; RESET ATTRIBUTES
 	LD	(#HiLighted),A
 	LD	(#Reversed),A
 	LD	(#Concealed),A
+	LD	(#BlinkAttr),A
 	; PK: Some softwares expects that 
 	;     reset restore the text and
 	;     background colors to a sane 
@@ -1098,6 +1526,17 @@ ANSI_SGR.BLD:
 	LD	A,#0x01
 	LD	(#HiLighted),A
 	JR	ANSI_SGR.CLR
+ANSI_SGR.BLINK:
+	LD	A,(#BlinkEnabled)
+	OR	A
+	JR	Z,ANSI_SGR.CLR
+	LD	A,#0x01
+	LD	(#BlinkAttr),A
+	JR	ANSI_SGR.CLR
+ANSI_SGR.NOBLINK:
+	XOR	A
+	LD	(#BlinkAttr),A
+	JR	ANSI_SGR.CLR
 ANSI_SGR.REV:
 	LD	A,(#Reversed)
 	OR	A
@@ -1107,6 +1546,14 @@ ANSI_SGR.REV:
 	JR	ANSI_SGR.SWP
 ANSI_SGR.CON:
 	LD	A,#0x01
+	LD	(#Concealed),A
+	JR	ANSI_SGR.CLR
+ANSI_SGR.NRM:
+	XOR	A
+	LD	(#HiLighted),A
+	JR	ANSI_SGR.CLR
+ANSI_SGR.RVL:
+	XOR	A
 	LD	(#Concealed),A
 	JR	ANSI_SGR.CLR
 ANSI_SGR.URV:
@@ -1120,17 +1567,27 @@ ANSI_SGR.RFC:
 	LD	A,#37
 ANSI_SGR.SFC:	
 	SUB	#30
-	LD	(#ForeColor),A
-	JR	ANSI_SGR.CLR
+	CALL	ANSI_SGR.SET_FG
+	JP	ANSI_SGR.CLR
 ANSI_SGR.RBC:
 	LD	A,#40
 ANSI_SGR.SBC:	
 	SUB	#40
-	LD	(#BackColor),A
-	JR	ANSI_SGR.CLR
+	CALL	ANSI_SGR.SET_BG
+	JP	ANSI_SGR.CLR
+ANSI_SGR.BFG:
+	SUB	#90
+	ADD	#8
+	CALL	ANSI_SGR.SET_FG
+	JP	ANSI_SGR.CLR
+ANSI_SGR.BBG:
+	SUB	#100
+	ADD	#8
+	CALL	ANSI_SGR.SET_BG
+	JP	ANSI_SGR.CLR
 ANSI_SGR.CLR:	
 	CALL	V9938_SetColors
-	JR	ANSI_SGR.UNK
+	JP	ANSI_SGR.UNK
 ANSI_SGR.SWP:
 	LD	A,(#ForeColor)
 	LD	B,A
@@ -1141,6 +1598,34 @@ ANSI_SGR.SWP:
 	JR	ANSI_SGR.CLR
 
 
+; While reversed, stored ForeColor/BackColor are swapped. Apply a logical
+; foreground/background color to the channel that currently represents it.
+ANSI_SGR.SET_FG:
+	PUSH	AF
+	LD	A,(#Reversed)
+	OR	A
+	JR	NZ,ANSI_SGR.SET_FG.REV
+	POP	AF
+	LD	(#ForeColor),A
+	RET
+ANSI_SGR.SET_FG.REV:
+	POP	AF
+	LD	(#BackColor),A
+	RET
+ANSI_SGR.SET_BG:
+	PUSH	AF
+	LD	A,(#Reversed)
+	OR	A
+	JR	NZ,ANSI_SGR.SET_BG.REV
+	POP	AF
+	LD	(#BackColor),A
+	RET
+ANSI_SGR.SET_BG.REV:
+	POP	AF
+	LD	(#ForeColor),A
+	RET
+
+
 VT52_ENCURSOR:
 	LD	A,(#CursorOn)
 	OR	A
@@ -1149,6 +1634,9 @@ VT52_ENCURSOR:
 	LD	(#CursorOn),A			; Other than 0, on
 	LD	(#CursorUpdt),A			; Other than 0, update its position
 EnCursorSub:
+	LD	A,(#BlinkActive)
+	OR	A
+	RET	NZ					; Keep sprites off while page 1 is a bitmap
 	DI
 	LD	A,(#VDP_08)				; Get a copy of register 8
 	AND	#0b11111101				; Clear bit to enable sprites	
@@ -1423,6 +1911,7 @@ V9938_Init:
 
 
 V9938_Finish:
+	CALL	BlinkDisable
 	DI
 	LD	A,#0x00
 	OUT	(#0x99),A
@@ -1530,6 +2019,9 @@ V9938_InitCursor.ATTRLOOP:
 
 
 V9938_CursorColor:
+	LD	A,(#BlinkActive)
+	OR	A
+	RET	NZ					; Page 1 owns the sprite table area while blinking
 	;SET VDP TO WRITE @ Color Table starting at Sprite 0 Line 6 (#1F405)
 	LD	A,#0b00000111			; A16, A15 and A14 set to 1
 	DI
@@ -1560,6 +2052,12 @@ V9938_CursorColor.CCLRLOOP:
 
 
 V9938_PrintChar:
+	LD	(#BlinkChar),A
+	CALL	BlinkPrepareChar
+	LD	A,(#BlinkActive)
+	OR	A
+	JP	NZ,V9938_PrintCharBlink
+	LD	A,(#BlinkChar)
 	LD	B,A
 	LD	A,(#Concealed)
 	OR	A
@@ -1636,6 +2134,513 @@ V9938_PrintChar.FIL:
 	JR	V9938_PrintChar.OUT		; Repeat the remaining pixels
 
 
+;----------------------------------------------------------------------------
+; Blink support
+;----------------------------------------------------------------------------
+BlinkColorLookup:
+	PUSH	HL
+	LD	HL,#ColorTable
+	ADD	A,L
+	LD	L,A
+	LD	A,(HL)
+	POP	HL
+	RET
+
+BlinkPrepareChar:
+	XOR	A
+	LD	(#BlinkCellOff),A
+	LD	A,(#BlinkEnabled)
+	OR	A
+	RET	Z
+	LD	A,(#Concealed)
+	OR	A
+	RET	NZ
+	LD	A,(#BlinkChar)
+	CP	#0x20
+	RET	Z
+	LD	A,(#BlinkAttr)
+	OR	A
+	RET	Z
+	LD	A,#0x01
+	LD	(#BlinkCellOff),A
+	LD	A,(#CursorRow)
+	CALL	BlinkMarkRow
+	RET
+
+BlinkMarkRow:
+	CP	#25
+	RET	NC
+	LD	HL,#BlinkRowFlag
+	LD	E,A
+	LD	D,#0
+	ADD	HL,DE
+	LD	A,(HL)
+	OR	A
+	RET	NZ
+	LD	A,(#BlinkRows)
+	OR	A
+	JR	NZ,BlinkMarkRow.SET
+	PUSH	HL
+	CALL	BlinkEnable
+	POP	HL
+BlinkMarkRow.SET:
+	LD	(HL),#0x01
+	LD	A,(#BlinkRows)
+	INC	A
+	LD	(#BlinkRows),A
+	RET
+
+BlinkClearRow:
+	CP	#25
+	RET	NC
+	LD	HL,#BlinkRowFlag
+	LD	E,A
+	LD	D,#0
+	ADD	HL,DE
+	LD	A,(HL)
+	OR	A
+	RET	Z
+	LD	(HL),#0x00
+	LD	A,(#BlinkRows)
+	DEC	A
+	LD	(#BlinkRows),A
+	RET	NZ
+	JP	BlinkDisable
+
+BlinkClearRows:
+	LD	A,C
+	OR	A
+	RET	Z
+	LD	B,C
+BlinkClearRows.LP:
+	PUSH	AF
+	PUSH	BC
+	CALL	BlinkClearRow
+	POP	BC
+	POP	AF
+	INC	A
+	DJNZ	BlinkClearRows.LP
+	RET
+
+BlinkShiftRowsUp:
+	LD	A,(#BlinkRowFlag+0)
+	OR	A
+	JR	Z,BlinkShiftRowsUp.MOVE
+	LD	A,(#BlinkRows)
+	DEC	A
+	LD	(#BlinkRows),A
+BlinkShiftRowsUp.MOVE:
+	LD	HL,#BlinkRowFlag+1
+	LD	DE,#BlinkRowFlag+0
+	LD	BC,#0x0018
+	LDIR
+	XOR	A
+	LD	(#BlinkRowFlag+24),A
+	LD	A,(#BlinkRows)
+	OR	A
+	RET	NZ
+	JP	BlinkDisable
+
+BlinkShiftRowsDown:
+	LD	A,(#BlinkRowFlag+24)
+	OR	A
+	JR	Z,BlinkShiftRowsDown.MOVE
+	LD	A,(#BlinkRows)
+	DEC	A
+	LD	(#BlinkRows),A
+BlinkShiftRowsDown.MOVE:
+	LD	HL,#BlinkRowFlag+23
+	LD	DE,#BlinkRowFlag+24
+	LD	BC,#0x0018
+	LDDR
+	XOR	A
+	LD	(#BlinkRowFlag+0),A
+	LD	A,(#BlinkRows)
+	OR	A
+	RET	NZ
+	JP	BlinkDisable
+
+BlinkSaveAndClearFlags:
+	LD	HL,#BlinkRowFlag
+	LD	DE,#BlinkTemp
+	LD	BC,#0x0019
+	LDIR
+	LD	HL,#BlinkRowFlag
+	LD	B,#0x19
+	XOR	A
+BlinkSaveAndClearFlags.LP:
+	LD	(HL),A
+	INC	HL
+	DJNZ	BlinkSaveAndClearFlags.LP
+	RET
+
+BlinkRecount:
+	LD	HL,#BlinkRowFlag
+	LD	B,#0x19
+	LD	C,#0
+BlinkRecount.LP:
+	LD	A,(HL)
+	OR	A
+	JR	Z,BlinkRecount.NEXT
+	INC	C
+BlinkRecount.NEXT:
+	INC	HL
+	DJNZ	BlinkRecount.LP
+	LD	A,C
+	LD	(#BlinkRows),A
+	OR	A
+	RET	NZ
+	JP	BlinkDisable
+
+BlinkInsertRows:
+	CP	#25
+	RET	NC
+	LD	(#BlinkTmpFirst),A
+	LD	A,B
+	LD	(#BlinkTmpCount),A
+	OR	A
+	RET	Z
+	LD	A,#25
+	LD	HL,#BlinkTmpFirst
+	SUB	(HL)
+	LD	HL,#BlinkTmpCount
+	CP	(HL)
+	JR	NC,BlinkInsertRows.CLAMP
+	LD	(HL),A
+BlinkInsertRows.CLAMP:
+	CALL	BlinkSaveAndClearFlags
+	LD	B,#25
+	LD	C,#0
+BlinkInsertRows.LP:
+	LD	A,C
+	LD	HL,#BlinkTmpFirst
+	CP	(HL)
+	JR	C,BlinkInsertRows.SAME
+	LD	A,(#BlinkTmpFirst)
+	LD	HL,#BlinkTmpCount
+	ADD	A,(HL)
+	LD	D,A
+	LD	A,C
+	CP	D
+	JR	C,BlinkInsertRows.BLANK
+	LD	A,C
+	LD	HL,#BlinkTmpCount
+	SUB	(HL)
+	JR	BlinkInsertRows.COPY
+BlinkInsertRows.SAME:
+	LD	A,C
+BlinkInsertRows.COPY:
+	LD	HL,#BlinkTemp
+	LD	E,A
+	LD	D,#0
+	ADD	HL,DE
+	LD	A,(HL)
+	JR	BlinkInsertRows.STORE
+BlinkInsertRows.BLANK:
+	XOR	A
+BlinkInsertRows.STORE:
+	LD	HL,#BlinkRowFlag
+	LD	E,C
+	LD	D,#0
+	ADD	HL,DE
+	LD	(HL),A
+	INC	C
+	DJNZ	BlinkInsertRows.LP
+	CALL	BlinkRecount
+	RET
+
+BlinkDeleteRows:
+	CP	#25
+	RET	NC
+	LD	(#BlinkTmpFirst),A
+	LD	A,B
+	LD	(#BlinkTmpCount),A
+	OR	A
+	RET	Z
+	LD	A,#25
+	LD	HL,#BlinkTmpFirst
+	SUB	(HL)
+	LD	HL,#BlinkTmpCount
+	CP	(HL)
+	JR	NC,BlinkDeleteRows.CLAMP
+	LD	(HL),A
+BlinkDeleteRows.CLAMP:
+	CALL	BlinkSaveAndClearFlags
+	LD	B,#25
+	LD	C,#0
+BlinkDeleteRows.LP:
+	LD	A,C
+	LD	HL,#BlinkTmpFirst
+	CP	(HL)
+	JR	C,BlinkDeleteRows.SAME
+	LD	A,#25
+	LD	HL,#BlinkTmpCount
+	SUB	(HL)
+	LD	D,A
+	LD	A,C
+	CP	D
+	JR	NC,BlinkDeleteRows.BLANK
+	LD	A,C
+	LD	HL,#BlinkTmpCount
+	ADD	A,(HL)
+	JR	BlinkDeleteRows.COPY
+BlinkDeleteRows.SAME:
+	LD	A,C
+BlinkDeleteRows.COPY:
+	LD	HL,#BlinkTemp
+	LD	E,A
+	LD	D,#0
+	ADD	HL,DE
+	LD	A,(HL)
+	JR	BlinkDeleteRows.STORE
+BlinkDeleteRows.BLANK:
+	XOR	A
+BlinkDeleteRows.STORE:
+	LD	HL,#BlinkRowFlag
+	LD	E,C
+	LD	D,#0
+	ADD	HL,DE
+	LD	(HL),A
+	INC	C
+	DJNZ	BlinkDeleteRows.LP
+	CALL	BlinkRecount
+	RET
+
+BlinkCopyPage:
+	LD	A,#0x01
+	LD	(#BlinkNoDup),A
+	XOR	A
+	LD	(#HMMM_CMD.SXL),A
+	LD	(#HMMM_CMD.SXH),A
+	LD	(#HMMM_CMD.SYL),A
+	LD	(#HMMM_CMD.SYH),A
+	LD	(#HMMM_CMD.DXL),A
+	LD	(#HMMM_CMD.DXH),A
+	LD	(#HMMM_CMD.DYL),A
+	LD	A,#0x01
+	LD	(#HMMM_CMD.DYH),A
+	XOR	A
+	LD	(#HMMM_CMD.NXL),A
+	LD	A,#0x01
+	LD	(#HMMM_CMD.NXH),A
+	XOR	A
+	LD	(#HMMM_CMD.CLR),A
+	LD	(#HMMM_CMD.ARG),A
+	LD	A,#0xD0
+	LD	(#HMMM_CMD.CMD),A
+	; First 212 lines: page 0 Y 0..211 -> page 1 Y 256..467
+	LD	A,#0xD4
+	LD	(#HMMM_CMD.NYL),A
+	XOR	A
+	LD	(#HMMM_CMD.NYH),A
+	LD	(#HMMM_CMD.SYL),A
+	LD	(#HMMM_CMD.SYH),A
+	LD	(#HMMM_CMD.DYL),A
+	LD	A,#0x01
+	LD	(#HMMM_CMD.DYH),A
+	CALL	DO_HMMM
+	LD	A,#0x01
+	LD	(#HMMM_CMD.SXH),A
+	LD	(#HMMM_CMD.DXH),A
+	CALL	DO_HMMM
+	; Remaining 44 lines: page 0 Y 212..255 -> page 1 Y 468..511
+	LD	A,#0x2C
+	LD	(#HMMM_CMD.NYL),A
+	XOR	A
+	LD	(#HMMM_CMD.NYH),A
+	LD	A,#0xD4
+	LD	(#HMMM_CMD.SYL),A
+	LD	(#HMMM_CMD.SYH),A
+	LD	(#HMMM_CMD.DYL),A
+	LD	A,#0x01
+	LD	(#HMMM_CMD.DYH),A
+	XOR	A
+	LD	(#HMMM_CMD.SXH),A
+	LD	(#HMMM_CMD.DXH),A
+	CALL	DO_HMMM
+	LD	A,#0x01
+	LD	(#HMMM_CMD.SXH),A
+	LD	(#HMMM_CMD.DXH),A
+	CALL	DO_HMMM
+	CALL	V9938_WaitCmd
+	XOR	A
+	LD	(#BlinkNoDup),A
+	RET
+
+BlinkEnable:
+	LD	A,(#BlinkActive)
+	OR	A
+	RET	NZ
+	LD	A,(#VDP_08)
+	OR	#0b00000010			; Disable sprites while page 1 is a bitmap
+	LD	(#VDP_08),A
+	DI
+	OUT	(#0x99),A
+	LD	A,#0x80+8
+	OUT	(#0x99),A
+	EI
+	CALL	BlinkCopyPage
+	DI
+	LD	A,#0x3F
+	OUT	(#0x99),A
+	LD	A,#0x80+2
+	OUT	(#0x99),A
+	LD	A,#0x33
+	OUT	(#0x99),A
+	LD	A,#0x80+13
+	OUT	(#0x99),A
+	EI
+	LD	A,#0x01
+	LD	(#BlinkActive),A
+	RET
+
+BlinkDisable:
+	LD	A,(#BlinkActive)
+	PUSH	AF
+	DI
+	LD	A,#0x00
+	OUT	(#0x99),A
+	LD	A,#0x80+13
+	OUT	(#0x99),A
+	LD	A,#0x1F
+	OUT	(#0x99),A
+	LD	A,#0x80+2
+	OUT	(#0x99),A
+	EI
+	XOR	A
+	LD	(#BlinkActive),A
+	LD	(#BlinkRows),A
+	LD	(#BlinkPageY),A
+	LD	(#BlinkNoDup),A
+	LD	HL,#BlinkRowFlag
+	LD	B,#0x19
+BlinkDisable.LP:
+	LD	(HL),A
+	INC	HL
+	DJNZ	BlinkDisable.LP
+	POP	AF
+	OR	A
+	RET	Z
+	; Page 1 overwrote the sprite tables. Restore them now that page 0
+	; is displayed again, then restore the cursor state.
+	CALL	V9938_InitCursor
+	CALL	V9938_CursorColor
+	LD	A,(#CursorOn)
+	OR	A
+	JR	Z,BlinkDisable.CURSOROFF
+	LD	A,#0x01
+	LD	(#CursorUpdt),A
+	CALL	V9938_SetCursorX
+	CALL	V9938_SetCursorY
+	RET
+BlinkDisable.CURSOROFF:
+	CALL	DisCursorSub
+	RET
+
+V9938_PrintCharBlink:
+	LD	DE,#BlinkGlyphBuf
+	LD	A,(#BlinkChar)
+	CP	#0x20
+	JR	Z,V9938_PrintCharBlink.SPC
+	LD	A,(#Concealed)
+	OR	A
+	JR	NZ,V9938_PrintCharBlink.SPC
+	LD	A,(#BlinkChar)
+	CP	#0xDB
+	JR	Z,V9938_PrintCharBlink.FIL
+	LD	DE,#FontData
+	LD	A,(#BlinkChar)
+	LD	L,A
+	LD	H,#0
+	ADD	HL,HL
+	ADD	HL,HL
+	ADD	HL,HL
+	ADD	HL,DE
+	LD	DE,#BlinkGlyphBuf
+	LD	B,#8
+V9938_PrintCharBlink.ROW:
+	LD	A,(HL)
+	AND	#0b11000000
+	RLCA
+	RLCA
+	CALL	BlinkColorLookup
+	LD	(DE),A
+	INC	DE
+	LD	A,(HL)
+	AND	#0b00110000
+	RRCA
+	RRCA
+	RRCA
+	RRCA
+	CALL	BlinkColorLookup
+	LD	(DE),A
+	INC	DE
+	LD	A,(HL)
+	AND	#0b00001100
+	RRCA
+	RRCA
+	CALL	BlinkColorLookup
+	LD	(DE),A
+	INC	DE
+	INC	HL
+	DJNZ	V9938_PrintCharBlink.ROW
+	JR	V9938_PrintCharBlink.SEND
+V9938_PrintCharBlink.SPC:
+	LD	A,(#ColorTable+0)
+	LD	B,#24
+V9938_PrintCharBlink.SPC.LP:
+	LD	(DE),A
+	INC	DE
+	DJNZ	V9938_PrintCharBlink.SPC.LP
+	JR	V9938_PrintCharBlink.SEND
+V9938_PrintCharBlink.FIL:
+	LD	A,(#ColorTable+3)
+	LD	B,#24
+V9938_PrintCharBlink.FIL.LP:
+	LD	(DE),A
+	INC	DE
+	DJNZ	V9938_PrintCharBlink.FIL.LP
+V9938_PrintCharBlink.SEND:
+	XOR	A
+	LD	(#HMMC_CMD.DYH),A
+	LD	A,(#BlinkGlyphBuf)
+	LD	(#HMMC_CMD.CLR),A
+	CALL	DO_HMMC
+	LD	HL,#BlinkGlyphBuf+1
+	LD	BC,#0x179B
+V9938_PrintCharBlink.SEND0:
+	LD	A,(HL)
+	OUT	(C),A
+	INC	HL
+	DJNZ	V9938_PrintCharBlink.SEND0
+	LD	A,(#BlinkCellOff)
+	OR	A
+	JR	Z,V9938_PrintCharBlink.PAGE1
+	LD	A,(#ColorTable+0)
+	LD	HL,#BlinkGlyphBuf
+	LD	B,#24
+V9938_PrintCharBlink.FILL1:
+	LD	(HL),A
+	INC	HL
+	DJNZ	V9938_PrintCharBlink.FILL1
+V9938_PrintCharBlink.PAGE1:
+	LD	A,#0x01
+	LD	(#HMMC_CMD.DYH),A
+	LD	A,(#BlinkGlyphBuf)
+	LD	(#HMMC_CMD.CLR),A
+	CALL	DO_HMMC
+	LD	HL,#BlinkGlyphBuf+1
+	LD	BC,#0x179B
+V9938_PrintCharBlink.SEND1:
+	LD	A,(HL)
+	OUT	(C),A
+	INC	HL
+	DJNZ	V9938_PrintCharBlink.SEND1
+	XOR	A
+	LD	(#HMMC_CMD.DYH),A
+	RET
+
+
 V9938_ScrollUp:
 	PUSH	HL
 	LD	A,#25
@@ -1653,6 +2658,7 @@ V9938_ScrollUp:
 	LD	A,#0x80+23
 	OUT	(#0x99),A
 	EI
+	CALL	BlinkShiftRowsUp
 	RET
 
 
@@ -1673,6 +2679,7 @@ V9938_ScrollDown:
 	; Make sure the first line now has the correct color attribute
 	LD	B,#0					;Indicates to use background color
 	CALL	V9938_ClearTop
+	CALL	BlinkShiftRowsDown
 	RET
 
 
@@ -1694,6 +2701,9 @@ V9938_SetCursorX.SETDXH:
 	LD	A,(#CursorUpdt)			; If cursor is being updated, update its position in the table
 	OR	A
 	RET	Z
+	LD	A,(#BlinkActive)
+	OR	A
+	RET	NZ					; Do not touch page 1's sprite-table area
 	;SET VDP TO WRITE @ #0x1F601 - Attribute Table
 	LD	A,#0b00000111			; A16, A15 and A14 set to 1
 	LD	(#VDP_14),A				; Save our value
@@ -1725,6 +2735,9 @@ V9938_SetCursorY:
 	LD	A,(#CursorUpdt)			; If cursor is being updated, update its position in the table
 	OR	A
 	RET	Z
+	LD	A,(#BlinkActive)
+	OR	A
+	RET	NZ					; Do not touch page 1's sprite-table area
 	;SET VDP TO WRITE @ #0x1F600 - Attribute Table
 	LD	A,#0b00000111			; A16, A15 and A14 set to 1
 	LD	(#VDP_14),A				; Save our value
@@ -1752,6 +2765,19 @@ V9938_ClearBlock:
 ; B <- 0 fill w/ back color otherwise fill w/ border color
 ; C <- Rows
 ;
+	PUSH	AF
+	PUSH	BC
+	LD	A,C
+	OR	A
+	JR	NZ,V9938_ClearBlock.OK
+	POP	BC
+	POP	AF
+	RET							; C=0 would make HMMV NY=1024
+V9938_ClearBlock.OK:
+	POP	BC
+	POP	AF
+	PUSH	AF
+	PUSH	BC
 	ADD	A,A
 	ADD	A,A
 	ADD	A,A
@@ -1782,7 +2808,11 @@ V9938_ClearBlock.Cont:
 	LD	A,(#ClearColor)
 	OR	B						; Adjust color in the right format
 	LD	(#HMMV_CMD.CLR),A		; Color to paint the rectangle
-	JP	DO_HMMV
+	CALL	DO_HMMV
+	POP	BC
+	POP	AF
+	CALL	BlinkClearRows
+	RET
 
 
 ; OPJ - To avoid previous lines to show in the bottom when rolling multiple lines
@@ -1816,6 +2846,7 @@ V9938_ClearTop.Cont:
 
 
 V9938_ClearScreen:
+	CALL	BlinkDisable		; Stop page flipping and clear blink rows
 	CALL	V9938_WaitCmd		; Make sure VDP is not processing any command
 	DI
 	;OPJ - Set border color same as back color
@@ -1868,7 +2899,7 @@ V9938_InsertChars:
 	LD	A,(#CursorCol)			;
 	LD	B,A						; Cursor column in B
 	ADD	A,C						; Lets Check if cursor pos + inserted characters equals or exceed a line limit
-	CP	#79						; So, if 79 (80 columns) or less, will carry
+	CP	#80						; If cursor+insert reaches/passes column 80, erase to end
 	JP	NC,V9938_ErLin0			; If no carry, no need to move blocks, we can just use a line deletion that will be way faster
 	; If here cursor pos + inserted characters less than a line, so we need to do the following:
 	; - Calculate the size of the block to move (End of screen - (Cursor Position + Inserted Chars))
@@ -1935,7 +2966,7 @@ V9938_DelChr:
 	LD	A,(#CursorCol)			;
 	LD	B,A						; Cursor column in B
 	ADD	A,C						; Lets Check if cursor pos + deleted characters equals or exceed a line limit
-	CP	#79						; So, if 78 (79 columns) or less, will carry
+	CP	#80						; If cursor+delete reaches/passes column 80, erase to end
 	JP	NC,V9938_ErLin0			; If no carry, no need to move blocks, we can just use a line deletion that will be way faster
 	; If here cursor pos + deleted characters less than a line, so we need to do the following:
 	; - Calculate the size of the block to move (End of screen - (Cursor Position + Deleted Chars))
@@ -1944,8 +2975,7 @@ V9938_DelChr:
 	LD	A,#80
 	SUB	A,B						; Ok, how many characters do we have including the one in cursor?
 	SUB	A,C						; And this is how many characters we need to copy to cursor position
-	INC A						;
-	PUSH	AF					; Save this, we will use it later to delete characters by fake positioning cursor @ cursor pos + moved characters +1 and deleting from there to the end of line :)
+	PUSH	AF					; Save this, we will use it later to delete characters by fake positioning cursor @ cursor pos + moved characters and deleting from there to the end of line :)
 	LD	B,A						; B contains character width of block being moved
 	ADD	A,A
 	ADD	A,B						; Multiply it by 3, number of "double pixels" (6 pixel width, 3 double pixels width)
@@ -2064,6 +3094,21 @@ V9938_ErDis0.NXH:
 	ADD	A,A
 	LD	(#HMMV_CMD.DYL),A		; This is the Y axys start
 	CALL	DO_HMMV				; Aaaand.... Clear!	
+	LD	A,(#CursorRow)
+	LD	B,A
+	INC	A
+	LD	C,A
+	LD	A,(#CursorCol)
+	OR	A
+	JR	NZ,V9938_ErDis0.MAP
+	LD	C,B
+V9938_ErDis0.MAP:
+	LD	A,#25
+	SUB	C
+	LD	B,A
+	LD	A,C
+	LD	C,B
+	CALL	BlinkClearRows
 	RET
 	
 
@@ -2073,6 +3118,7 @@ V9938_ErDis1:
 	LD	(#HMMV_CMD.DXL),A		; DX = Beginning of line, 0
 	LD	(#HMMV_CMD.DXH),A		; DX = Beginning of line, 0
 	LD	A,(#CursorCol)
+	INC	A						; Include the cursor cell
 	LD	B,A
 	ADD	A,A
 	ADD	A,B						; Column * 6 = X coordinate of current cursor position
@@ -2118,7 +3164,15 @@ V9938_ErDis1.NXH:
 	LD	A,#1
 	LD	(#HMMV_CMD.NXH),A		; Store NX higher byte
 	CALL	DO_HMMV				; Aaaand.... Clear!	
-V9938_ErDis1.SL:	LD	HL,(#EndAddress)
+V9938_ErDis1.SL:
+	LD	A,(#CursorRow)
+	OR	A
+	JR	Z,V9938_ErDis1.SL.DONE
+	LD	C,A
+	XOR	A
+	CALL	BlinkClearRows
+V9938_ErDis1.SL.DONE:
+	LD	HL,(#EndAddress)
 	JP	PrintText.RLP
 
 
@@ -2162,6 +3216,11 @@ V9938_ErChar0.NXH:
 V9938_ErLin0:
 	LD	A,(#CursorCol)			; Will start from current column
 V9938_ErLin0.1:
+	CP	#80						; Column 80 means nothing left to erase
+	JR	C,V9938_ErLin0.OK
+	LD	HL,(#EndAddress)
+	JP	PrintText.RLP
+V9938_ErLin0.OK:
 	LD	B,A						; Cursor column in B
 	ADD	A,A
 	ADD	A,B						; A has column * 3
@@ -2202,6 +3261,7 @@ V9938_ErLin1:
 	LD	(#HMMV_CMD.DXL),A
 	LD	(#HMMV_CMD.DXH),A
 	LD	A,(#CursorCol)
+	INC	A						; Include the cursor cell
 	LD	B,A
 	ADD	A,A
 	ADD	A,B
@@ -2218,19 +3278,19 @@ V9938_ErLin2:
 	LD	A,(#CursorRow)			; Clear Entire Line
 	LD	B,#0					; Background color
 	CALL	V9938_ClearLine
-	XOR	A
-	LD	(#CursorCol),A
-	CALL	V9938_SetCursorX
 	LD	HL,(#EndAddress)
 	JP	PrintText.RLP
 
 
 V9938_SetColors:
-	LD	A,(#HiLighted)			; Let's check if HiLighted
-	OR	A						
 	LD	A,(#ForeColor)			; And get the foreground color
+	CP	#8
+	JR	NC,V9938_SetColors.NHA	; Already a bright palette index
+	LD	A,(#HiLighted)			; Let's check if HiLighted
+	OR	A
+	LD	A,(#ForeColor)
 	JR	Z,V9938_SetColors.NHA	; If not HiLighted, move on
-	ADD	#0x08					; Otherwise, different color, add 8 to get colors 9 to 16 of our pallete
+	ADD	#0x08					; Otherwise, use palette colors 8-15
 V9938_SetColors.NHA:	LD	B,A ; Ok, palete color index in B
 	ADD	A,A
 	ADD	A,A
@@ -2574,6 +3634,35 @@ DO_HMMC:
 
 
 DO_HMMV:
+	LD	A,(#BlinkNoDup)
+	OR	A
+	JR	NZ,DO_HMMV_RAW
+	LD	A,(#BlinkActive)
+	OR	A
+	JR	Z,DO_HMMV_RAW
+	LD	HL,#HMMV_CMD
+	LD	DE,#HMMV_SAVE
+	LD	BC,#0x000C
+	LDIR
+	XOR	A
+	LD	(#BlinkPageY),A
+	CALL	DO_HMMV_RAW
+	LD	HL,#HMMV_SAVE
+	LD	DE,#HMMV_CMD
+	LD	BC,#0x000C
+	LDIR
+	LD	A,#0x01
+	LD	(#BlinkPageY),A
+	CALL	DO_HMMV_RAW
+	LD	HL,#HMMV_SAVE
+	LD	DE,#HMMV_CMD
+	LD	BC,#0x000C
+	LDIR
+	XOR	A
+	LD	(#BlinkPageY),A
+	RET
+
+DO_HMMV_RAW:
 	CALL	V9938_WaitCmd		; Wait if any command is pending
 	DI
 	LD	A,#0x24					; Register 36 as value for...
@@ -2616,7 +3705,7 @@ DO_HMMV.FIRST:
 	SUB	A,B						; First step length
 	LD	(#HMMV_CMD.NYL),A		; New NYL	
 	;Now finish first step here, and follow-up with a second step
-	XOR	A						; DYH always 0
+	LD	A,(#BlinkPageY)			; DYH (page 0 or 1)
 	OUT	(C),A					; Send it
 	OUTI						; And now send the rest of buffer
 	OUTI
@@ -2631,9 +3720,9 @@ DO_HMMV.FIRST:
 	LD	(#HMMV_CMD.DYL),A		; New DYL
 	LD	A,(#HMMV_CMD.NYL2)		; The remaining lenght at Y
 	LD	(#HMMV_CMD.NYL),A		; Now at NYL
-	JP	DO_HMMV					; And go execute the second step, that won't overflow and will exit cleanly :)
+	JP	DO_HMMV_RAW				; And go execute the second step, that won't overflow and will exit cleanly :)
 DO_HMMV.ONESTEP:
-	XOR	A						; DYH always 0
+	LD	A,(#BlinkPageY)			; DYH (page 0 or 1)
 	OUT	(C),A					; Send it
 	OUTI						; And now send the rest of buffer
 	OUTI
@@ -2643,12 +3732,42 @@ DO_HMMV.ONESTEP:
 	OUTI
 	OUTI
 	EI
+	XOR	A
 	LD	(#HMMV_CMD.NYL2),A		; Clear NYL2
 	RET
 
 
 ; This function is safe for a single line only, if spanning over more than one line, it might potentially miss data
 DO_HMMM:
+	LD	A,(#BlinkNoDup)
+	OR	A
+	JR	NZ,DO_HMMM_RAW
+	LD	A,(#BlinkActive)
+	OR	A
+	JR	Z,DO_HMMM_RAW
+	LD	HL,#HMMM_CMD
+	LD	DE,#HMMM_SAVE
+	LD	BC,#0x000F
+	LDIR
+	XOR	A
+	LD	(#HMMM_CMD.SYH),A
+	LD	(#HMMM_CMD.DYH),A
+	CALL	DO_HMMM_RAW
+	LD	HL,#HMMM_SAVE
+	LD	DE,#HMMM_CMD
+	LD	BC,#0x000F
+	LDIR
+	LD	A,#0x01
+	LD	(#HMMM_CMD.SYH),A
+	LD	(#HMMM_CMD.DYH),A
+	CALL	DO_HMMM_RAW
+	LD	HL,#HMMM_SAVE
+	LD	DE,#HMMM_CMD
+	LD	BC,#0x000F
+	LDIR
+	RET
+
+DO_HMMM_RAW:
 	DI
 	LD	A,#0x20					; Register 32 as value for...
 	OUT	(#0x99),A
@@ -2677,6 +3796,35 @@ DO_HMMM:
 
 
 DO_YMMM:
+	LD	A,(#BlinkNoDup)
+	OR	A
+	JR	NZ,DO_YMMM_RAW
+	LD	A,(#BlinkActive)
+	OR	A
+	JR	Z,DO_YMMM_RAW
+	LD	HL,#YMMM_CMD
+	LD	DE,#YMMM_SAVE
+	LD	BC,#0x000E
+	LDIR
+	XOR	A
+	LD	(#YMMM_CMD.SYH),A
+	LD	(#YMMM_CMD.DYH),A
+	CALL	DO_YMMM_RAW
+	LD	HL,#YMMM_SAVE
+	LD	DE,#YMMM_CMD
+	LD	BC,#0x000E
+	LDIR
+	LD	A,#0x01
+	LD	(#YMMM_CMD.SYH),A
+	LD	(#YMMM_CMD.DYH),A
+	CALL	DO_YMMM_RAW
+	LD	HL,#YMMM_SAVE
+	LD	DE,#YMMM_CMD
+	LD	BC,#0x000E
+	LDIR
+	RET
+
+DO_YMMM_RAW:
 	DI
 	LD	A,#0x22					; Register 34 as value for...
 	OUT	(#0x99),A
@@ -2740,18 +3888,37 @@ Reversed:	.db	#0x00
 
 Concealed:	.db	#0x00
 
+; Set by EnableBlink/AnsiSetBlink. The library does not initialize this byte.
+BlinkEnabled:	.ds	1
+BlinkAttr:	.db	#0x00
+BlinkActive:	.db	#0x00
+BlinkRows:	.db	#0x00
+BlinkPageY:	.db	#0x00
+BlinkNoDup:	.db	#0x00
+BlinkCellOff:	.db	#0x00
+BlinkChar:	.db	#0x00
+BlinkRowFlag:	.ds	0x19		; 25 visible rows
+HMMV_SAVE:	.ds	0x0C		; HMMV_CMD + NYL2
+HMMM_SAVE:	.ds	0x0F		; HMMM_CMD
+YMMM_SAVE:	.ds	0x0E		; YMMM_CMD + NYL2
+BlinkGlyphBuf:	.ds	0x18		; 8 rows x 3 bytes
+BlinkTemp:	.ds	0x19		; row-flag scratch for IL/DL
+BlinkTmpFirst:	.db	#0x00
+BlinkTmpCount:	.db	#0x00
+
 LastChar:	.db	#0x65
 
-ANSI_M:		.db	#0x00			; If ESC was the previous character will hold ESC, if processing ESC command, will hold [, otherwise 00
+ANSI_M:		.db	#0x00			; 0 idle, 27 ESC, 91 CSI, x/y, FA/FB string+ESC, FC OSC, FD DCS/APC/PM, FE ESC-int, FF discard
 ANSI_P:		.dw	#ANSI_S			; Point the next free position in buffer
-ANSI_S:		.ds	0x10			; Buffer to hold the ANSI command or data received to print
+ANSI_S:		.ds	0x20			; Buffer to hold the ANSI command or data received to print
 ANSI_CB:	.db	#0x00			; Wheter we have a callback for cursor position requests or not
 
-Parameters.PST:	.ascii	"0123456789ABCDEF0123456789ABCDEF"
+Parameters.PST:	.ds	0x20
 Parameters.TRM:	.db	#0x00
 Parameters.PCT:	.db	#0x00
 Parameters.PPT:	.dw	#Parameters.PRM
 Parameters.PRM:	.db	#0x00,#0x00,#0x00,#0x00,#0x00,#0x00,#0x00,#0x00
+		.db	#0x00,#0x00,#0x00,#0x00,#0x00,#0x00,#0x00,#0x00
 
 ColorTable:	.db	#0x00,#0x0F,#0xF0,#0xFF
 
