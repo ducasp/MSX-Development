@@ -1,0 +1,21 @@
+[2J[H[37mT17SGR - SGR 10/11 ACS FONT SELECT[0m
+
+[37mSGR 11 -> ACS ON (expect box):[0m
+[11mlqqqqqqqk
+x       x
+mqqqqqqqj
+[10m[37mAfter SGR 10 (expect letters): lqqqk x mqqqj[0m
+
+[37mSGR 0;10 -> reset attributes then ACS OFF:[0m
+[31;1;11mlqqqqqqqk
+x       x
+mqqqqqqqj
+[0;10m[37mAfter SGR 0;10 (expect letters, normal white): lqqqk x mqqqj[0m
+
+[37mSGR 10;11 -> final ACS ON (expect box):[0m
+[10;11mlqqqqqqqk
+x       x
+mqqqqqqqj
+[10m[37mSGR 11;10 -> final ACS OFF (expect letters): lqqqk x mqqqj[0m
+
+[37mT17SGR - PASS IF BOXES DRAW AND LITERALS PRINT[0m

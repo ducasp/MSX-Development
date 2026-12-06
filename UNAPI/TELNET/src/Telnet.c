@@ -3,11 +3,13 @@
 -- telnet.c
 --   Simple TELNET client using UNAPI for MSX.
 --   Also supports Andres Ortiz ESP8266 BaDCaT modem
---   Revision 2.00
+--   Revision 2.01
 --
 -- Requires SDCC and Fusion-C library to compile
 -- Copyright (c) 2019 - 2026 Oduvaldo Pavan Junior ( ducasp@gmail.com )
 -- Copyright (c) 2020 Andres Ortiz for serial interface using Fossil driver
+-- Copyright (c) Piter Punk - ANSI Library Improvements
+-- Copyright (c) JCCyC - ANSI Library Improvements and Function Keys sent over terminal
 -- All rights reserved.
 --
 -- Redistribution and use of this source code or any derivative works, are
@@ -37,6 +39,7 @@
 */
 #include "Telnet.h"
 #include "print.h"
+#include "../../fusion-c/header/msx2ansi.h"
 #ifndef AO_FOSSIL_ADAPTER
 #include "UnapiHelper.h"
 #else
@@ -284,6 +287,68 @@ void SendCursorPosition(unsigned int uiCursorPosition) __z88dk_fastcall
     TxUnsafeData (ucConnNumber, uchPositionResponse, strlen((char*)uchPositionResponse));
 }
 
+// Sends a key typed by the user, echoing it if local echo is on
+void SendKey(unsigned char ucKey, unsigned char ucUseCrLf)
+{
+    if (ucKey == 13) // enter/CR ?
+    {
+        if (ucUseCrLf)
+            // Send CR and LF as well
+            TxUnsafeData (ucConnNumber, ucCrLf, 2);
+        else //just send cr
+            TxByte (ucConnNumber, ucKey);
+        // Update flag that enter has been hit
+        ucEnterHit = 1;
+    }
+    else if (ucKey == 28) // right?
+        TxUnsafeData (ucConnNumber, ucCursor_Forward, 3);
+    else if (ucKey == 29) // left?
+        TxUnsafeData (ucConnNumber, ucCursor_Backward, 3);
+    else if (ucKey == 30) // up?
+        TxUnsafeData (ucConnNumber, ucCursor_Up, 3);
+    else if (ucKey == 31) // down?
+        TxUnsafeData (ucConnNumber, ucCursor_Down, 3);
+    // HOME and INS give the same codes as CTRL+K and CTRL+R. Send them as
+    // CTRL+K/R only if CTRL is down and HOME/INS isn't: if a key was let go
+    // before we got here, a lost CTRL+K is safer than HOME cutting a line in nano
+    else if ((ucKey == 11)&&((ucMT6 & 0x02)||(!(ucMT8 & 0x02)))) // HOME?
+        TxUnsafeData (ucConnNumber, ucKey_Home, 4);
+    else if ((ucKey == 18)&&((ucMT6 & 0x02)||(!(ucMT8 & 0x04)))) // INS?
+        TxUnsafeData (ucConnNumber, ucKey_Insert, 4);
+    else if (ucKey == 127) // DEL?
+        TxUnsafeData (ucConnNumber, ucKey_Delete, 4);
+    else
+        // Send the byte directly
+        TxByte (ucConnNumber, ucKey);
+
+    // If we are echoing our own keys
+    if (ucEcho)
+    {
+        if (ucKey != 13)
+            printChar(ucKey);
+        else
+            print("\r\n");
+    }
+}
+
+// If the first ucLen bytes of ucKeySeq start with an F-key sequence, returns
+// the key number (1-10) and puts the sequence length in *ucSeqLen, otherwise 0
+unsigned char MatchFnKey(unsigned char ucLen, unsigned char *ucSeqLen)
+{
+    unsigned char i, l;
+
+    for (i = 0; i < 10; ++i)
+    {
+        l = strlen(ucFnKeySeq[i]);
+        if ((l <= ucLen) && (!memcmp(ucKeySeq, ucFnKeySeq[i], l)))
+        {
+            *ucSeqLen = l;
+            return i + 1;
+        }
+    }
+    return 0;
+}
+
 // Checks Input Data received from command Line and copy to the variables
 // It is mandatory to have server as first argument
 // All other arguments are optional
@@ -366,8 +431,9 @@ int main(char** argv, int argc)
     unsigned char *ucFnkStr = (unsigned char*)0xF87F;
     unsigned char ucF5Exit = 0;
     unsigned char ucUseCrLf = 0;
-    unsigned char ucLockF2 = 0;
-    unsigned char ucLockF3 = 0;
+    unsigned char ucWrapMode = 1; //1 = deferred wrap, 0 = immediate wrap
+    unsigned char ucFnLock = 0; //a CTRL+F-key command ran: ignore F-keys until all are released
+    unsigned char ucKeyLen, ucSeqLen, ucFnKey, i;
     unsigned char ucMSXType;
     unsigned int uiChrDestRamAddr;
 
@@ -482,8 +548,10 @@ int main(char** argv, int argc)
 
     // Backup function keys
     memcpy(ucFnkBackup,ucFnkStr,160);
-    // Make sure those won't have any text
+    // F-keys send Linux console sequences (16 bytes per key, zero-padded)
     memset(ucFnkStr,'\0',160);
+    for (i = 0; i < 10; ++i)
+        strcpy((char*)(ucFnkStr + i * 16), ucFnKeySeq[i]);
 
 #ifdef AO_FOSSIL_ADAPTER
     if (serialmode)
@@ -515,68 +583,56 @@ int main(char** argv, int argc)
             //UNAPI Breathing just in case adapter need it
             Breath();
 
-            if ((ucMT6 & 0x21)==1) //F1 and not shift: Start Transfer
-                XYModemGet(ucConnNumber, ucStandardDataTransfer); //no need to lock, function will wait for key input
-
-            if ((ucMT6 & 0x41)==1) //F2 and not shift: Change Echo
-                ucLockF2 = 1; //key pressed, wait until it is released
-            else if ((ucLockF2)&&(ucMT6&0x40)) //key released, let's do it
-            {
-               ucEcho = !ucEcho;
-               ucLockF2 = 0;
-            }
-
-            if ((ucMT6 & 0x81)==1) //F3 and not shift: Change Cr / CrLf
-                ucLockF3 = 1; //key pressed, wait until it is released
-            else if ((ucLockF3)&&(ucMT6&0x80)) //key released, let's do it
-            {
-                ucUseCrLf = !ucUseCrLf;
-                ucLockF3 = 0;
-            }
-
-            if ((!(ucMT7 & 0x2))&&((ucMT6&0x1))) //F5 and not shift: Exit
-            {
-                //no need to lock, exit immediatelly
-                ucF5Exit = 1;
-                break;
-            }
+            // Unlock CTRL+F-key commands once F1-F5 are all released
+            if ((ucFnLock)&&((ucMT6&0xE0)==0xE0)&&((ucMT7&0x03)==0x03))
+                ucFnLock = 0;
 
             ucTxData = Inkey ();
             // A key has been hit?
-            if (ucTxData)
+            if (ucTxData == 0x1b)
             {
-                if (ucTxData == 13) // enter/CR ?
+                // The BIOS puts an F-key's whole sequence (FNKSTR) in the key
+                // buffer in one go, so if this ESC came from an F-key the rest is there
+                ucKeySeq[0] = ucTxData;
+                ucKeyLen = 1;
+                while ((ucKeyLen < sizeof(ucKeySeq))&&(ucTxData = Inkey ()))
+                    ucKeySeq[ucKeyLen++] = ucTxData;
+                ucFnKey = MatchFnKey(ucKeyLen, &ucSeqLen);
+                if (!ucFnKey)
+                    ucSeqLen = 0;
+                else if (ucMT6 & 0x02) //F-key without CTRL: send its sequence, no echo
+                    TxUnsafeData (ucConnNumber, ucKeySeq, ucSeqLen);
+                else if (!ucFnLock) //CTRL+F-key: TELNET's own commands
                 {
-                    if (ucUseCrLf)
-                        // Send CR and LF as well
-                        TxUnsafeData (ucConnNumber, ucCrLf, 2);
-                    else //just send cr
-                        TxByte (ucConnNumber, ucTxData);
-                    // Update flag that enter has been hit
-                    ucEnterHit = 1;
+                    ucFnLock = 1;
+                    if (ucFnKey == 1) //CTRL+F1: Start Transfer
+                        XYModemGet(ucConnNumber, ucStandardDataTransfer);
+                    else if (ucFnKey == 2) //CTRL+F2: Change Echo
+                        ucEcho = !ucEcho;
+                    else if (ucFnKey == 3) //CTRL+F3: Change Cr / CrLf
+                        ucUseCrLf = !ucUseCrLf;
+                    else if (ucFnKey == 4) //CTRL+F4: Toggle deferred/immediate wrap
+                    {
+                        ucWrapMode = !ucWrapMode;
+                        if (ucAnsi)
+                            AnsiSetWrapMode(ucWrapMode);
+                    }
+                    else if (ucFnKey == 5) //CTRL+F5: Exit
+                    {
+                        ucF5Exit = 1;
+                        break;
+                    }
+                    else if (ucFnKey == 6) //CTRL+SHIFT+F1: F11
+                        TxUnsafeData (ucConnNumber, ucKey_F11, 5);
+                    else if (ucFnKey == 7) //CTRL+SHIFT+F2: F12
+                        TxUnsafeData (ucConnNumber, ucKey_F12, 5);
                 }
-                else if (ucTxData == 28) // right?
-                    TxUnsafeData (ucConnNumber, ucCursor_Forward, 3);
-                else if (ucTxData == 29) // left?
-                    TxUnsafeData (ucConnNumber, ucCursor_Backward, 3);
-                else if (ucTxData == 30) // up?
-                    TxUnsafeData (ucConnNumber, ucCursor_Up, 3);
-                else if (ucTxData == 31) // down?
-                    TxUnsafeData (ucConnNumber, ucCursor_Down, 3);
-                else
-                    // Send the byte directly
-                    TxByte (ucConnNumber, ucTxData);
-
-                // If we are echoing our own keys
-                if (ucEcho)
-                {
-                    if (ucTxData != 13)
-                        printChar(ucTxData);
-                    else
-                        print("\r\n");
-
-                }
+                // Not an F-key sequence (or keys typed after one): send as typed
+                for (i = ucSeqLen; i < ucKeyLen; ++i)
+                    SendKey(ucKeySeq[i], ucUseCrLf);
             }
+            else if (ucTxData)
+                SendKey(ucTxData, ucUseCrLf);
 
             // Is there DATA?
             uiGetSize = RcvMemorySize;

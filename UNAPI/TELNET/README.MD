@@ -1,9 +1,28 @@
-# TELNET v2.00
+# TELNET v2.01
 
-(c)2019-2026 Oduvaldo Pavan Junior - ducasp@gmail.com
+(c)2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp
 
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/R6R2BRGX6)
+
+# CHANGELOG v2.01
+    - Updated MSX2ANSI with DEC Special Graphics (ACS) line drawing.
+    - Function keys now send the Linux console sequences: F1-F5 are
+      `ESC[[A`..`ESC[[E`, SHIFT+F1-F5 send F6-F10, CTRL+SHIFT+F1/F2 send
+      F11/F12, and HOME, INS and DEL send `ESC[1~`, `ESC[2~` and `ESC[3~`.
+    - The client's own commands moved to CTRL+F1/F2/F3/F5: file transfer,
+      echo, CR/CR-LF and exit. CTRL+F4 toggles deferred/immediate wrap.
+      CTRL+HOME and CTRL+INS still send CTRL+K and CTRL+R.
+    - MSX2ANSI now uses deferred wrap by default, like VT100/xterm: the cursor
+      stays in column 80 and the next printable character wraps. CTRL+F4
+      switches between deferred and immediate wrap.
+    - Added ESC M reverse index, so `less` and other curses programs can
+      scroll back correctly with TERM=cygwin/linux.
+    - The ANSI color table now stays inside one 256-byte page, so a future
+      library layout change cannot garble the text.
+    - Function-key mapping, deferred wrap and ESC M are based on JCCyC's
+      original draft and implementation. Thanks to Juan Carlos Castro y
+      Castro.
 
 # CHANGELOG v2.00
     - Added the b switch to disable blink support for faster rendering.
@@ -262,7 +281,7 @@ How is it different than TCPCON? Why not keep using it?
 
     - It implement telnet negotiations, as such, echo is used as the other end
       requests (no need to turn on or off manually), tell terminal type (Dumb
-      if MSX1 or xterm 16 colors otherwise), tell window size as 40x24 (MSX1) 
+      if MSX1 or ANSI otherwise), tell window size as 40x24 (MSX1) 
       or 80x24 (MSX1 with external 80 columns adapter and screen set to 80
       columns before executing this software) or 80x25 if MSX2 or better.
       
@@ -319,29 +338,36 @@ Example to connect to rainmaker:
 
 telnet rainmaker.wunderground.com:23
 
-Most keys and CTRL+KEY combinations are sent to the telnet server.
+Most keys and CTRL+KEY combinations are sent to the telnet server. F1-F5 send
+the Linux console sequences, SHIFT+F1-F5 send F6-F10, CTRL+SHIFT+F1/F2 send
+F11/F12, and HOME, INS and DEL send ESC[1~, ESC[2~ and ESC[3~. CTRL+HOME and
+CTRL+INS still send CTRL+K and CTRL+R.
 
-To exit the program, press F5.
+On the remote side, use TERM=linux, or TERM=cygwin if your system provides it,
+so curses programs read the same key codes. TERM=ansi expects different
+F-key codes and may ignore them.
 
-By default, echo is ON if server do not negotiate echo, and it will be ON or
-OFF following the server negotiation request. If for some reason that do not
-work, you can press F2 to change the current echo state.
+The client's own commands are CTRL+F1 (file transfer), CTRL+F2 (echo),
+CTRL+F3 (CR/CR-LF), CTRL+F4 (deferred/immediate wrap) and CTRL+F5 (exit).
 
-By default, program will send only CR upon pressing ENTER. If that doesn't work
-for the server/BBS you are using, press F3 to change this behavior (there are
-two possible behaviors: default, send only CR, non-default, send CR-LF).
+By default, echo is ON when the server does not negotiate echo, and it follows
+the server's negotiation request. If that does not work, press CTRL+F2 to
+change the current echo state.
+
+By default, the program sends only CR when you press ENTER. If that does not
+work for the server/BBS you are using, press CTRL+F3 to change this behavior
+(default: send only CR; alternative: send CR-LF).
 
 To use the file download capabilities of this telnet client, once the server is
-ready to send files, press F1 and then type the filename if XMODEM is being
-used, or Y if it is a YMODEM transfer, or G for YMODEM-G. On some BBS's (i.e.
-Synchronet BBSs) you do not need to do this as they send a telnet command that
-warns a binary data transfer is starting, so the list of protocol options pops
-up automatically.
+ready to send files, press CTRL+F1 and then type the filename if XMODEM is being
+used, or Y for a YMODEM transfer, or G for YMODEM-G. Some BBSes, such as
+Synchronet, send a telnet command that warns a binary transfer is starting, so
+the protocol list pops up automatically.
 
-My recommendation is YMODEM-G, it is way faster due to not having to wait for
-client confirmation before sending the next packet. Most BBS's, like HISPAMSX,
-even though not listing YMODEM-G as an option, will use YMODEM-G if you choose
-YMODEM at the BBS end and YMODEM-G after pressing CTRL+B.
+My recommendation is YMODEM-G: it is faster because the client does not wait
+for confirmation before sending the next packet. Most BBSes, including HISPAMSX,
+will use YMODEM-G if you choose YMODEM at the BBS end and YMODEM-G after
+pressing CTRL+F1.
 
 ***WARNING***
 

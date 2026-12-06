@@ -52,8 +52,12 @@ enum SSHUnapiFunctions {
     SSH_AUTH_GET_CHALLENGE = 9,
     SSH_AUTH_RESPOND = 10,
     SSH_ADD_KNOWN_HOST = 11,
-    SSH_KEY_INFO = 15
+    SSH_KEY_INFO = 15,
+    SSH_PTY_MODIFIER = 16
 };
+
+#define SSH_PTY_MODIFIER_ANSI_FILTER   0x01
+#define SSH_PTY_MODIFIER_UTF8_TO_CP437 0x02
 
 enum TcpipUnapiFunctions {
     TCPIP_GET_CAPAB = 1,
@@ -105,7 +109,7 @@ void Breath();
 //
 // Return 0 if no SSH Unapi or TCP/IP implementation found
 // Return 1 if SSH AND TCP/IP Unapi implementation has been found
-unsigned char InitializeUNAPIS (unsigned char * ucInteractiveAuth, unsigned char * ucFilter, unsigned char * ucHostKeyVerification, unsigned char * ucPubKeyAuth);
+unsigned char InitializeUNAPIS (unsigned char * ucInteractiveAuth, unsigned char * ucFilter, unsigned char * ucUtf8ToCp437, unsigned char * ucHostKeyVerification, unsigned char * ucPubKeyAuth);
 
 // OpenSingleConnection
 //
@@ -114,7 +118,7 @@ unsigned char InitializeUNAPIS (unsigned char * ucInteractiveAuth, unsigned char
 //
 // If connection is successful will return connection number in uchConn and
 // return ERR_OK
-unsigned char OpenSingleConnection (unsigned char * username, unsigned char * password, unsigned char * uchHost, unsigned char * uchPort, unsigned char * uchConn, unsigned char ucAnonymous, unsigned char ucInteractive, unsigned char ucFilter, unsigned char ucHostKeyVerification, unsigned char ucPubKey);
+unsigned char OpenSingleConnection (unsigned char * username, unsigned char * password, unsigned char * uchHost, unsigned char * uchPort, unsigned char * uchConn, unsigned char ucAnonymous, unsigned char ucInteractive, unsigned char ucHostKeyVerification, unsigned char ucPubKey);
 
 // CloseConnection
 //
@@ -178,6 +182,12 @@ unsigned char SetTermType (unsigned char ucTermType);
 // Return 1 ok
 // Return 0 otherwise
 unsigned char SetTermWindow (unsigned char Rows, unsigned char Columns);
+
+// SetPtyModifiers
+//
+// Set the output modifiers for an open PTY connection.
+// Return ERR_OK if the implementation accepted the modifier flags.
+unsigned char SetPtyModifiers (unsigned char ucConnNumber, unsigned char ucModifiers);
 
 unsigned char GetChallenge (unsigned char ucConnNumber, unsigned char * ucBuffer, unsigned int * uiSize, unsigned char * ucPrompts, unsigned char * ucEco);
 

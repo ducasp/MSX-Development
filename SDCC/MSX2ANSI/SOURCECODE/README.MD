@@ -18,6 +18,9 @@ It has the following features:
   uses the same 0.5 s hardware rate. The sprite cursor is hidden while blink
   is active and restored when the last blinking cell is cleared.
 - Supports `?25l` and `?25h` cursor visibility.
+- Supports DEC Special Graphics (ACS) line drawing via `ESC(0`/`ESC(B)`,
+  SGR `10`/`11` font selection, and gated `ESC)0` + SO/SI for older
+  VT100-style terminfo entries.
 - Consumes OSC, DCS, APC and PM payloads instead of printing them.
 - Supports some VT-52 terminal commands
 - Supports attaching a callback function to handle sending cursor position information

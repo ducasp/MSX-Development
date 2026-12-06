@@ -53,7 +53,10 @@ const char ucCursorOff[] = "\x1bx5";
 const char ucCursor_On[] = "\x1by5";
 
 #define BufferMemorySize 32768
-__at 0x3000 unsigned char ucBufferMemorySize[BufferMemorySize+1];
+// Keep the buffer above the linked code. The ACS-enabled MSX2ANSI code now
+// extends past 0x3000. The buffer ends at 0xC000, below the ROM library data
+// block at 0xC002.
+__at 0x4000 unsigned char ucBufferMemorySize[BufferMemorySize+1];
 
 unsigned int uiGetSize;
 

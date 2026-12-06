@@ -5,6 +5,6 @@ void printChar(char c) __z88dk_fastcall;
 void StartPrintBuffer();
 void EndPrintBuffer();
 void initPrint();
-void initAnsi(unsigned int uiCallBackFunction);
+void initAnsi(unsigned int uiCallBackFunction, unsigned char ucBlink);
 void endAnsi();
 void GetDataFromKeyboard(unsigned char *ucBuffer, unsigned int uiLen, unsigned char ucMask);

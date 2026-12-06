@@ -20,6 +20,9 @@ It has the following features:
   uses the same 0.5 s hardware rate. The sprite cursor is hidden while blink
   is active and restored when the last blinking cell is cleared.
 - Supports `?25l` and `?25h` cursor visibility.
+- Supports DEC Special Graphics (ACS) line drawing via `ESC(0`/`ESC(B)`,
+  SGR `10`/`11` font selection, and gated `ESC)0` + SO/SI for older
+  VT100-style terminfo entries.
 - Consumes OSC, DCS, APC and PM payloads instead of printing them.
 - Supports some VT-52 terminal commands
 - Supports attaching a callback function to handle sending cursor position information
@@ -34,11 +37,34 @@ Usage examples:
 - TELNET ROM (ROM library):
   https://github.com/ducasp/MSX-Development/tree/master/UNAPI/TELNET%20ROM
 
+# MSX2ANSI v1.9:
+
+This version adds DEC Special Graphics (ACS) line-drawing support. The suite
+now has 57 tests.
+
+- `ESC(0` designates G0 as ACS; `ESC(B` restores G0 ASCII.
+- `ESC)0` designates G1 as ACS; SO (`0x0E`) and SI (`0x0F`) switch between
+  G1 and G0. SO/SI are only interpreted after a G1 designator, so the CP437
+  low glyphs for `0x0E`/`0x0F` still print when no G1 charset was selected
+  (`T11LOW`).
+- ACS characters `0x5F`-`0x7E` are mapped to CP437 box-drawing glyphs in
+  `V9938_PrintChar`. Unsupported DEC glyphs use the closest CP437 or ASCII
+  fallback; the scan-line characters map to the single CP437 horizontal line.
+- SGR `11` selects the ACS font (`ACSActive=1`); SGR `10` restores the primary
+  font (`ACSActive=0`). `SGR 0;10` resets attributes first and then turns ACS
+  off. These are the font selectors used by some ncurses terminfo `sgr`
+  strings.
+- `AnsiInit` clears the charset state. In the ROM variant the four state bytes
+  are at `0xC180`-`0xC183`, outside the copied data block but inside the
+  390-byte reservation. `BlinkEnabled` remains at `0xC17F`.
+- `T16ACS.ANS` covers G0, gated G1/SO-SI, both resets, and the return of the
+  low CP437 glyphs. `T17SGR.ANS` covers SGR 10/11 and the `0;10` reset order.
+
 # MSX2ANSI v1.8:
 
 This version adds the ANSI-BBS features and parser fixes below. The suite now
-has 55 tests, including bright-color, blink, cursor-visibility and wrapped
-scroll cases.
+has 59 tests, including bright-color, blink, cursor-visibility, wrapped scroll,
+reverse-index and deferred-wrap cases.
 
 - Bright foreground and background: SGR 90-97 and 100-107 select palette
   entries 8-15 without redefining the palette.
@@ -51,6 +77,11 @@ scroll cases.
   disables blink and any nonzero value enables it. The library does not
   initialize the setting, so call it to guarantee the mode you want. ANSDMP
   calls `EnableBlink(1)` so the blink tests run with a known setting.
+- Deferred wrap is the default, like a VT100/xterm: the cursor stays in column
+  80 and the next printable character wraps first. Call
+  `AnsiSetWrapMode(0)` after `AnsiInit` for immediate wrapping.
+- `ESC M` (reverse index) moves up one row, or scrolls the screen down on the
+  top row.
 - `?25l` and `?25h` hide and show the cursor.
 - OSC, DCS, APC and PM strings are consumed instead of printed.
 - SGR 7/27 keeps the logical foreground and background when colors change
@@ -62,11 +93,12 @@ scroll cases.
 
 The ROM variant copies a 381-byte RAM data block to `0xC002`. Reserve 390
 bytes there (`0xC002`-`0xC187`); the block itself ends at `0xC17E`.
-`BlinkEnabled` is at `0xC17F`, outside the copied block, so call `EnableBlink`
-before `AnsiInit` in ROM builds. If it is never called, the value is not
-initialized and the library does not guarantee blink on or off. The TELNET ROM
-example still reserves only 316 bytes (`0xC002`-`0xC13D`), so it must be
-expanded before it uses this library.
+`BlinkEnabled` is at `0xC17F`, the ACS charset state is at `0xC180`-`0xC183`,
+and the deferred-wrap state is at `0xC184`/`0xC185`; they are outside the
+copied block and inside the reservation. `AnsiInit` clears the ACS and wrap
+state. Call `EnableBlink` before `AnsiInit` in ROM builds; if it is never
+called, the blink value is not initialized and the library does not guarantee
+blink on or off. The TELNET ROM example reserves the full 390 bytes.
 
 # MSX2ANSI v1.7: 
 

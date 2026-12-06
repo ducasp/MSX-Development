@@ -25,16 +25,16 @@ Area                                    Addr        Size        Decimal Bytes (A
      00000078  l__HEADER0                      
      0000013B  l__HOME                         
      00000180  s__CODE                         
-     00002D0C  l__CODE                         
-     00002E8C  s__DATA                         
-     00002ECA  s__GSINIT                       
-     00002ED9  s__GSFINAL                      
-     00002EDA  s__HEAP                         
-     00002EDA  s__HOME                         
-     00002EDA  s__INITIALIZED                  
-     00003000  _ucBufferMemorySize                ANSDMP
-     00003015  s__INITIALIZER                  
-     00003015  s__OVERLAY                      
+     00002EE4  l__CODE                         
+     00003064  s__DATA                         
+     000030A2  s__GSINIT                       
+     000030B1  s__GSFINAL                      
+     000030B2  s__HEAP                         
+     000030B2  s__HOME                         
+     000030B2  s__INITIALIZED                  
+     000031ED  s__INITIALIZER                  
+     000031ED  s__OVERLAY                      
+     00004000  _ucBufferMemorySize                ANSDMP
      0000F344  _RAMAD3                            ANSDMP
      0000FD9A  _AllIntHook                        ANSDMP
      0000FD9F  _VdpIntHook                        ANSDMP
@@ -44,7 +44,7 @@ Hexadecimal  [32-Bits]
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-_CODE                               00000180    00002D0C =       11532. bytes (REL,CON)
+_CODE                               00000180    00002EE4 =       12004. bytes (REL,CON)
 
       Value  Global                              Global Defined In Module
       -----  --------------------------------   ------------------------
@@ -59,44 +59,45 @@ _CODE                               00000180    00002D0C =       11532. bytes (R
      000003A5  _IsValidInput                      ANSDMP
      000003D5  _CountVdpInterrupt                 ANSDMP
      000003DD  _main                              ANSDMP
-     0000055B  _print                             print
-     0000057B  _print_strout                      print
-     00000591  _initExtAnsi                       print
-     000005A6  _endExtAnsi                        print
-     000005BB  _printExtAnsi                      print
-     000005CF  _printCharExtAnsi                  print
-     000005D8  __uitoa                            _itoa
-     0000069B  __itoa                             _itoa
-     000006EA  __moduchar                         
-     000006F6  __moduint                          
-     00000701  __divuint                          
-     00000709  __divuchar                         
-     00000710  __divu8                            
-     00000713  __divu16                           
-     00000742  __ultoa                            _ltoa
-     0000080A  __ltoa                             _ltoa
-     00000872  _DosCall                           DosCall
-     00000872  _DosCall_start                     DosCall
-     000008A9  _AnsiInit                          
-     000008A9  _DosCall_end                       DosCall
-     000008BB  _AnsiSetBlink                      
-     000008BB  _EnableBlink                       
-     000008C0  _AnsiFinish                        
-     000008CC  _AnsiStartBuffer                   
-     000008D9  _AnsiEndBuffer                     
-     000008ED  _AnsiCallBack                      
-     000008FF  _AnsiGetCursorPosition             
-     0000090A  _AnsiPutChar                       
-     00000AA4  _AnsiPrint                         
-     000028FF  _Inkey                             
-     00002925  _Print                             print
-     00002971  _printf                            printf
-     00002989  _sprintf                           printf
-     00002DC1  _AsmCall                           AsmCall
-     00002E64  _PrintChar                         
-     00002E82  _putchar                           
-     00002E82  _putchar_rr_s                      
-     00002E87  _putchar_rr_dbs                    
+     00000582  _print                             print
+     000005A2  _print_strout                      print
+     000005B8  _initExtAnsi                       print
+     000005CD  _endExtAnsi                        print
+     000005E2  _printExtAnsi                      print
+     000005F6  _printCharExtAnsi                  print
+     000005FF  __uitoa                            _itoa
+     000006C2  __itoa                             _itoa
+     00000711  __ultoa                            _ltoa
+     000007D9  __ltoa                             _ltoa
+     00000841  __moduchar                         
+     0000084D  __moduint                          
+     00000858  __divuint                          
+     00000860  __divuchar                         
+     00000867  __divu8                            
+     0000086A  __divu16                           
+     00000899  _DosCall                           DosCall
+     00000899  _DosCall_start                     DosCall
+     000008D0  _AnsiInit                          
+     000008D0  _DosCall_end                       DosCall
+     000008F6  _AnsiSetBlink                      
+     000008F6  _EnableBlink                       
+     000008FB  _AnsiSetWrapMode                   
+     00000905  _AnsiFinish                        
+     00000911  _AnsiStartBuffer                   
+     0000091E  _AnsiEndBuffer                     
+     0000093A  _AnsiCallBack                      
+     0000094C  _AnsiGetCursorPosition             
+     00000957  _AnsiPutChar                       
+     00000B0E  _AnsiPrint                         
+     00002AD7  _Inkey                             
+     00002AFD  _Print                             print
+     00002B49  _printf                            printf
+     00002B61  _sprintf                           printf
+     00002F99  _AsmCall                           AsmCall
+     0000303C  _PrintChar                         
+     0000305A  _putchar                           
+     0000305A  _putchar_rr_s                      
+     0000305F  _putchar_rr_dbs                    
 
 ASxxxx Linker V03.00/V05.40 + sdld,  page 3.
 Hexadecimal  [32-Bits]
@@ -112,25 +113,25 @@ Hexadecimal  [32-Bits]
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-_DATA                               00002E8C    0000003E =          62. bytes (REL,CON)
+_DATA                               00003064    0000003E =          62. bytes (REL,CON)
 
       Value  Global                              Global Defined In Module
       -----  --------------------------------   ------------------------
-     00002E8C  _heap_top                          
-     00002E8E  _uiGetSize                         ANSDMP
-     00002E90  _regs                              ANSDMP
-     00002E9C  _OldHook                           ANSDMP
-     00002EA1  _MyHook                            ANSDMP
-     00002EA6  _IntFunc                           ANSDMP
-     00002EAB  _TypeOfInt                         ANSDMP
-     00002EAC  _uiIntCount                        ANSDMP
-     00002EAE  _prtregs                           print
+     00003064  _heap_top                          
+     00003066  _uiGetSize                         ANSDMP
+     00003068  _regs                              ANSDMP
+     00003074  _OldHook                           ANSDMP
+     00003079  _MyHook                            ANSDMP
+     0000307E  _IntFunc                           ANSDMP
+     00003083  _TypeOfInt                         ANSDMP
+     00003084  _uiIntCount                        ANSDMP
+     00003086  _prtregs                           print
 ASxxxx Linker V03.00/V05.40 + sdld,  page 5.
 Hexadecimal  [32-Bits]
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-_GSINIT                             00002ECA    0000000F =          15. bytes (REL,CON)
+_GSINIT                             000030A2    0000000F =          15. bytes (REL,CON)
 
       Value  Global                              Global Defined In Module
       -----  --------------------------------   ------------------------
@@ -139,7 +140,7 @@ Hexadecimal  [32-Bits]
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-_GSFINAL                            00002ED9    00000001 =           1. bytes (REL,CON)
+_GSFINAL                            000030B1    00000001 =           1. bytes (REL,CON)
 
       Value  Global                              Global Defined In Module
       -----  --------------------------------   ------------------------
@@ -148,50 +149,58 @@ Hexadecimal  [32-Bits]
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-_HEAP                               00002EDA    00000000 =           0. bytes (REL,CON)
+_HEAP                               000030B2    00000000 =           0. bytes (REL,CON)
 
       Value  Global                              Global Defined In Module
       -----  --------------------------------   ------------------------
-     00002EDA  _HEAP_start                        
+     000030B2  _HEAP_start                        
 
 ASxxxx Linker V03.00/V05.40 + sdld,  page 8.
 Hexadecimal  [32-Bits]
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-_HOME                               00002EDA    0000013B =         315. bytes (REL,CON)
+_HOME                               000030B2    0000013B =         315. bytes (REL,CON)
 
       Value  Global                              Global Defined In Module
       -----  --------------------------------   ------------------------
-     00002EDA  __divulong                         _divulong
-     00002F58  __modulong                         _modulong
+     000030B2  __divulong                         _divulong
+     00003130  __modulong                         _modulong
 
 ASxxxx Linker V03.00/V05.40 + sdld,  page 9.
 
 Files Linked                              [ module(s) ]
 
-..\fusion-c\include\crt0_msxdos_advanced.rel
+C:\fusion-c\fusion-c\include\crt0_msxdos_advanced.rel
                                           [  ]
-obj\Release\src\ANSDMP.rel                [ ANSDMP ]
-obj\Release\src\print.rel                 [ print ]
-obj\Release\src\_itoa.rel                 [ _itoa ]
-obj\Release\src\modunsigned.rel           [  ]
-obj\Release\src\divunsigned.rel           [  ]
-obj\Release\src\_ltoa.rel                 [ _ltoa ]
-obj\Release\src\_divulong.rel             [ _divulong ]
-obj\Release\src\_modulong.rel             [ _modulong ]
+C:\Users\Duca\AppData\Local\Temp\opencode\ansdmp-acs\ANSDMP.rel
+                                          [ ANSDMP ]
+C:\Users\Duca\AppData\Local\Temp\opencode\ansdmp-acs\print.rel
+                                          [ print ]
+C:\Users\Duca\AppData\Local\Temp\opencode\ansdmp-acs\_itoa.rel
+                                          [ _itoa ]
+C:\Users\Duca\AppData\Local\Temp\opencode\ansdmp-acs\_ltoa.rel
+                                          [ _ltoa ]
+C:\Users\Duca\AppData\Local\Temp\opencode\ansdmp-acs\modunsigned.rel
+                                          [  ]
+C:\Users\Duca\AppData\Local\Temp\opencode\ansdmp-acs\divunsigned.rel
+                                          [  ]
+C:\Users\Duca\AppData\Local\Temp\opencode\ansdmp-acs\_divulong.rel
+                                          [ _divulong ]
+C:\Users\Duca\AppData\Local\Temp\opencode\ansdmp-acs\_modulong.rel
+                                          [ _modulong ]
 
 
 Libraries Linked                          [ object file ]
 
-..\fusion-c\lib\asm.lib                   [ DosCall ]
-..\fusion-c\lib\msx2ansi.lib              [ msx2ansi.rel ]
-..\fusion-c\lib\fusion.lib                [ inkey.rel ]
-..\fusion-c\lib\fusion.lib                [ print.rel ]
-..\fusion-c\lib\fusion.lib                [ printf.rel ]
-..\fusion-c\lib\asm.lib                   [ AsmCall ]
-..\fusion-c\lib\fusion.lib                [ printchar.rel ]
-..\fusion-c\lib\fusion.lib                [ putchar_msxdos.rel ]
+C:\fusion-c\fusion-c\lib\asm.lib          [ DosCall ]
+C:\fusion-c\fusion-c\lib\msx2ansi.lib     [ msx2ansi.rel ]
+C:\fusion-c\fusion-c\lib\fusion.lib       [ inkey.rel ]
+C:\fusion-c\fusion-c\lib\fusion.lib       [ print.rel ]
+C:\fusion-c\fusion-c\lib\fusion.lib       [ printf.rel ]
+C:\fusion-c\fusion-c\lib\asm.lib          [ AsmCall ]
+C:\fusion-c\fusion-c\lib\fusion.lib       [ printchar.rel ]
+C:\fusion-c\fusion-c\lib\fusion.lib       [ putchar_msxdos.rel ]
 
 ASxxxx Linker V03.00/V05.40 + sdld,  page 10.
 

@@ -96,7 +96,7 @@ Not covered yet: `T08B16` callback behaviour (needs the TELNET test), the ROM va
 | `T11CTRL.ANS` | BEL, BS, TAB, LF, CR | ABX, tab at col 9, LF keeps column, CR to col 1 | PASS |
 | `T11LOW.ANS` | CP437 glyphs for low ASCII | Glyphs for 01-06, 0B, 0E-1F | PASS |
 | `T11FF.ANS` | Form Feed (0x0C) | Clear screen and home | PASS |
-| `T12WRAP.ANS` | 79/80/81 chars + CRLF | Behaviour baseline: immediate wrap at 80 | INFO |
+| `T12WRAP.ANS` | 79/80/81 chars + CRLF | Immediate wrap at 80 when ANSDMP is run with `i`; default is deferred wrap | INFO |
 
 ### Black-on-black rows in the row/grid tests
 
@@ -134,6 +134,22 @@ current-build results are the “before” baseline.
 | `T15S25.ANS` | 25 blink + 25 normal lines, 500 total | Shadow page stays aligned across scrolling | Blink unsupported |
 | `T15S12.ANS` | 12 blink + 12 normal lines, 504 total | Shadow page stays aligned across scrolling | Blink unsupported |
 | `T15S50.ANS` | 50 blink + 50 normal lines, 500 total | Shadow page stays aligned across scrolling | Blink unsupported |
+| `T16ACS.ANS` | G0 `ESC(0`/`ESC(B`, gated G1 `ESC)0` + SO/SI, resets | Both boxes draw with CP437 line characters; literal letters after reset; `0x0E`/`0x0F` glyphs return after `ESC)B` | Letters printed; no box |
+| `T17SGR.ANS` | SGR `11` ACS on, SGR `10` off, `SGR 0;10` reset order | Box after `11`; literal letters after `10`; red box then normal white literals after `0;10`; `10;11`/`11;10` order checks | Unknown SGR, no effect |
+| `T18RI.ANS` | `ESC M` reverse index | Top-row `ESC M` scrolls down; row 10 `ESC M` moves up one row | Not implemented |
+| `T18WRAP.ANS` | Deferred wrap default | Row 24 marker stays on row 24; 80 chars on row 25 leave the cursor in the last column without scrolling | Immediate wrap |
+
+`T16ACS` also verifies the G1 gate: without a prior `ESC)0`, `T11LOW` keeps
+printing the `0x0E`/`0x0F` CP437 glyphs. `T17SGR` verifies that SGR `11`/`10`
+control the ACS font directly and that `0;10` resets attributes before turning
+ACS off. The ROM variant was checked with a temporary `-DANSI_TEST` TELNET ROM
+build; real-ROM hardware validation is still pending.
+
+Deferred wrap is the default: a character printed in column 80 leaves the
+cursor there and the next printable character wraps first. `AnsiSetWrapMode(0)`
+restores immediate wrapping. Run `T12WRAP` with the optional `i` argument
+(`ANSDMP T12WRAP.ANS i`) when checking that mode. `T18RI` and `T18WRAP` were
+validated on the RAM ANSDMP and on the temporary `-DANSI_TEST` TELNET ROM.
 
 Batch A implements `T09BRFG`, `T09BRBG`, `T13CURS`, and `T14STR`; those were
 reported fine from `SDCC/BIN/A-after-a`. Batch B implements `T07RVS`; re-test

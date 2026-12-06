@@ -33,7 +33,6 @@
 	<stdio.h>
 	"XYMODEM.h"
 	"print.h"
-	"16C550CZiModem.h"
 
 1615574330 c:\fusion-c\fusion-c\header\io.h
 

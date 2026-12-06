@@ -35,6 +35,7 @@
 */
 #include "ssh.h"
 #include "print.h"
+#include "../../fusion-c/header/msx2ansi.h"
 #include "UnapiHelper.h"
 #include "XYMODEM.h"
 
@@ -61,10 +62,72 @@ void SendCursorPosition(unsigned int uiCursorPosition) __z88dk_fastcall
     TxUnsafeData (ucConnNumber, uchPositionResponse, strlen((char*)uchPositionResponse));
 }
 
+// Sends a key typed by the user, echoing it if local echo is on
+void SendKey(unsigned char ucKey, unsigned char ucUseCrLf)
+{
+    if (ucKey == 13) // enter/CR ?
+    {
+        if (ucUseCrLf)
+            // Send CR and LF as well
+            TxUnsafeData (ucConnNumber, ucCrLf, 2);
+        else //just send cr
+            TxByte (ucConnNumber, ucKey);
+        // Update flag that enter has been hit
+        ucEnterHit = 1;
+    }
+    else if (ucKey == 28) // right?
+        TxUnsafeData (ucConnNumber, ucCursor_Forward, 3);
+    else if (ucKey == 29) // left?
+        TxUnsafeData (ucConnNumber, ucCursor_Backward, 3);
+    else if (ucKey == 30) // up?
+        TxUnsafeData (ucConnNumber, ucCursor_Up, 3);
+    else if (ucKey == 31) // down?
+        TxUnsafeData (ucConnNumber, ucCursor_Down, 3);
+    // HOME and INS give the same codes as CTRL+K and CTRL+R. Send them as
+    // CTRL+K/R only if CTRL is down and HOME/INS isn't: if a key was let go
+    // before we got here, a lost CTRL+K is safer than HOME cutting a line in nano
+    else if ((ucKey == 11)&&((ucMT6 & 0x02)||(!(ucMT8 & 0x02)))) // HOME?
+        TxUnsafeData (ucConnNumber, ucKey_Home, 4);
+    else if ((ucKey == 18)&&((ucMT6 & 0x02)||(!(ucMT8 & 0x04)))) // INS?
+        TxUnsafeData (ucConnNumber, ucKey_Insert, 4);
+    else if (ucKey == 127) // DEL?
+        TxUnsafeData (ucConnNumber, ucKey_Delete, 4);
+    else
+        // Send the byte directly
+        TxByte (ucConnNumber, ucKey);
+
+    // If we are echoing our own keys
+    if (ucEcho)
+    {
+        if (ucKey != 13)
+            printChar(ucKey);
+        else
+            print("\r\n");
+    }
+}
+
+// If the first ucLen bytes of ucKeySeq start with an F-key sequence, returns
+// the key number (1-10) and puts the sequence length in *ucSeqLen, otherwise 0
+unsigned char MatchFnKey(unsigned char ucLen, unsigned char *ucSeqLen)
+{
+    unsigned char i, l;
+
+    for (i = 0; i < 10; ++i)
+    {
+        l = strlen((char*)ucFnKeySeq[i]);
+        if ((l <= ucLen) && (!memcmp(ucKeySeq, ucFnKeySeq[i], l)))
+        {
+            *ucSeqLen = l;
+            return i + 1;
+        }
+    }
+    return 0;
+}
+
 // Checks Input Data received from command Line and copy to the variables
 // It is mandatory to have server as first argument
 // All other arguments are optional
-unsigned int IsValidInput (char**argv, int argc, unsigned char *ucServer, unsigned char *ucPort, unsigned char *ucAnsiOption, unsigned char *ucMSX1CustomFont, unsigned char *ucAnonymous, unsigned char *ucFilter, unsigned char *ucInteractive, unsigned char *ucPubKeyAuth)
+unsigned int IsValidInput (char**argv, int argc, unsigned char *ucServer, unsigned char *ucPort, unsigned char *ucAnsiOption, unsigned char *ucMSX1CustomFont, unsigned char *ucAnonymous, unsigned char *ucFilter, unsigned char *ucUtf8ToCp437, unsigned char *ucInteractive, unsigned char *ucPubKeyAuth)
 {
 	unsigned int iRet = 0;
 	unsigned char * ucMySeek = NULL;
@@ -74,10 +137,12 @@ unsigned int IsValidInput (char**argv, int argc, unsigned char *ucServer, unsign
 	//Defaults
 	*ucInteractive = 0;
 	*ucPubKeyAuth = 0;
-	*ucFilter = 1;
+	*ucFilter = 0; //non-ANSI filtering off by default
+	*ucUtf8ToCp437 = 1; //UTF-8 to CP437 translation on by default
     ucStandardDataTransfer = 1;
     *ucAnonymous = 0;
     *ucAnsiOption = 1; //try to render ANSI if possible
+    ucBlink = 1; //blink support on
     *ucMSX1CustomFont = 1; //custom CP437 font
 
 	if (argc)
@@ -109,6 +174,8 @@ unsigned int IsValidInput (char**argv, int argc, unsigned char *ucServer, unsign
                 ucInput = (unsigned char*)argv[ucTmp];
                 if ( (ucInput[0]=='o')||(ucInput[0]=='O') )
                     *ucAnsiOption = 0; //turn off ansi rendering
+                else if ( (ucInput[0]=='b')||(ucInput[0]=='B') )
+                    ucBlink = 0; //turn off blink support for faster rendering
                 else if ( (ucInput[0]=='c')||(ucInput[0]=='C') )
                     *ucMSX1CustomFont = 0; //turn off custom font for MSX1
                 else if ( (ucInput[0]=='k')||(ucInput[0]=='K') )
@@ -116,7 +183,9 @@ unsigned int IsValidInput (char**argv, int argc, unsigned char *ucServer, unsign
                 else if ( (ucInput[0]=='a')||(ucInput[0]=='A') )
                     *ucAnonymous = 1; //no password or username
                 else if ( (ucInput[0]=='n')||(ucInput[0]=='N') )
-                    *ucFilter = 0; //no filtering
+                    *ucFilter = 1; //enable non-ANSI filtering
+                else if ( (ucInput[0]=='u')||(ucInput[0]=='U') )
+                    *ucUtf8ToCp437 = 0; //disable UTF-8 to CP437 translation
                 else if ( (ucInput[0]=='p')||(ucInput[0]=='P') )
                     *ucPubKeyAuth = 1; //public key authentication
                 else if ( (ucInput[0]=='r')||(ucInput[0]=='R') )
@@ -137,12 +206,13 @@ int main(char** argv, int argc)
     unsigned char *ucFnkStr = (unsigned char*)0xF87F;
     unsigned char ucF5Exit = 0;
     unsigned char ucUseCrLf = 0;
-    unsigned char ucLockF2 = 0;
-    unsigned char ucLockF3 = 0;
+    unsigned char ucWrapMode = 1; //1 = deferred wrap, 0 = immediate wrap
+    unsigned char ucFnLock = 0; //a CTRL+F-key command ran: ignore F-keys until all are released
+    unsigned char ucKeyLen, ucSeqLen, ucFnKey, i;
     unsigned int uiChrDestRamAddr;
     unsigned char ucHostKeyVerification;
     unsigned char *ucRcvDataMemoryTmp, *ucPromptStringTmp;
-    unsigned char ucAnonymous,ucInteractive, ucPubKey, ucPrompts, ucEcho, ucPrompts2, ucState, ucInteractiveFail, ucFilter, ucPromptResponseEcho;
+    unsigned char ucAnonymous,ucInteractive, ucPubKey, ucPrompts, ucPrompts2, ucState, ucInteractiveFail, ucFilter, ucUtf8ToCp437, ucPtyModifiers, ucSavedPtyModifiers, ucModifierRc, ucPromptResponseEcho;
 
     //we detect if enter was hit to avoid popping up protocol selection if transmit binary command is received in initial negotiations
     ucEnterHit = 0;
@@ -158,7 +228,7 @@ int main(char** argv, int argc)
 	initPrint();
 
 	// Validate command line parameters
-    if(!IsValidInput(argv, argc, ucServer, ucPort, &ucAnsi, &ucCP437, &ucAnonymous, &ucFilter, &ucInteractive, &ucPubKey))
+    if(!IsValidInput(argv, argc, ucServer, ucPort, &ucAnsi, &ucCP437, &ucAnonymous, &ucFilter, &ucUtf8ToCp437, &ucInteractive, &ucPubKey))
 	{
 		// If invalid parameters, just show some instructions
 		print(ucSWInfo);
@@ -174,7 +244,7 @@ int main(char** argv, int argc)
         ucWidth40 = 0;
         // are we going to render ansi?
         if (ucAnsi)
-            initAnsi((unsigned int)SendCursorPosition);
+            initAnsi((unsigned int)SendCursorPosition, ucBlink);
         else // if not, let's ensure 80 columns mode
             Width(80);
     }
@@ -219,7 +289,7 @@ int main(char** argv, int argc)
         print(ucSWInfoANSI);
 
     // Time to check for SSH availability
-	if (!InitializeUNAPIS(&ucInteractive, &ucFilter, &ucHostKeyVerification, &ucPubKey))
+	if (!InitializeUNAPIS(&ucInteractive, &ucFilter, &ucUtf8ToCp437, &ucHostKeyVerification, &ucPubKey))
     {
         if (ucAnsi) //Using MSX2ANSI?
             endAnsi();
@@ -246,8 +316,10 @@ int main(char** argv, int argc)
 
     // Backup function keys
     memcpy(ucFnkBackup,ucFnkStr,160);
-    // Make sure those won't have any text
+    // F-keys send Linux console sequences (16 bytes per key, zero-padded)
     memset(ucFnkStr,'\0',160);
+    for (i = 0; i < 10; ++i)
+        strcpy((char*)(ucFnkStr + i * 16), ucFnKeySeq[i]);
 
     if (!ucAnonymous)
     {
@@ -277,7 +349,7 @@ int main(char** argv, int argc)
     }
 
     // Open SSH PTY connection to server/port
-    ucRet = OpenSingleConnection (ucUser, ucPwd, ucServer, ucPort, &ucConnNumber, ucAnonymous, ucInteractive, ucFilter, ucHostKeyVerification, ucPubKey);
+    ucRet = OpenSingleConnection (ucUser, ucPwd, ucServer, ucPort, &ucConnNumber, ucAnonymous, ucInteractive, ucHostKeyVerification, ucPubKey);
     if (ucRet == ERR_OK && ucInteractive != 0)
     {
         ucInteractiveFail = 0;
@@ -380,71 +452,86 @@ int main(char** argv, int argc)
 
     if ( ucRet == ERR_OK)
     {
+        // Apply the PTY output modifiers after the connection is established.
+        // A failure is reported but is not fatal.
+        ucPtyModifiers = 0;
+        if (ucFilter)
+            ucPtyModifiers |= SSH_PTY_MODIFIER_ANSI_FILTER;
+        if (ucUtf8ToCp437)
+            ucPtyModifiers |= SSH_PTY_MODIFIER_UTF8_TO_CP437;
+        if (ucPtyModifiers)
+        {
+            ucModifierRc = SetPtyModifiers (ucConnNumber, ucPtyModifiers);
+            sprintf(chTextLine,"PTY modifiers: filter %s, UTF-8->CP437 %s, RC=%u\r\n",
+                    ucFilter ? "ON" : "OFF",
+                    ucUtf8ToCp437 ? "ON" : "OFF",
+                    ucModifierRc);
+            print(chTextLine);
+        }
+
         // Ok, we are connected, now we stay looping into this state
         // machine until key assigned to exit is pressed
         do
         {
-            if ((ucMT6 & 0x21)==1) //F1 and not shift: Start Transfer
-                XYModemGet(ucConnNumber, ucStandardDataTransfer); //no need to lock, function will wait for key input
-
-            if ((ucMT6 & 0x41)==1) //F2 and not shift: Change Echo
-                ucLockF2 = 1; //key pressed, wait until it is released
-            else if ((ucLockF2)&&(ucMT6&0x40)) //key released, let's do it
-            {
-               ucEcho = !ucEcho;
-               ucLockF2 = 0;
-            }
-
-            if ((ucMT6 & 0x81)==1) //F3 and not shift: Change Cr / CrLf
-                ucLockF3 = 1; //key pressed, wait until it is released
-            else if ((ucLockF3)&&(ucMT6&0x80)) //key released, let's do it
-            {
-                ucUseCrLf = !ucUseCrLf;
-                ucLockF3 = 0;
-            }
-
-            if ((!(ucMT7 & 0x2))&&((ucMT6&0x1))) //F5 and not shift: Exit
-            {
-                //no need to lock, exit immediatelly
-                ucF5Exit = 1;
-                break;
-            }
+            // Unlock CTRL+F-key commands once F1-F5 are all released
+            if ((ucFnLock)&&((ucMT6&0xE0)==0xE0)&&((ucMT7&0x03)==0x03))
+                ucFnLock = 0;
 
             ucTxData = Inkey ();
             // A key has been hit?
-            if (ucTxData)
+            if (ucTxData == 0x1b)
             {
-                if (ucTxData == 13) // enter/CR ?
+                // The BIOS puts an F-key's whole sequence (FNKSTR) in the key
+                // buffer in one go, so if this ESC came from an F-key the rest is there
+                ucKeySeq[0] = ucTxData;
+                ucKeyLen = 1;
+                while ((ucKeyLen < sizeof(ucKeySeq))&&(ucTxData = Inkey ()))
+                    ucKeySeq[ucKeyLen++] = ucTxData;
+                ucFnKey = MatchFnKey(ucKeyLen, &ucSeqLen);
+                if (!ucFnKey)
+                    ucSeqLen = 0;
+                else if (ucMT6 & 0x02) //F-key without CTRL: send its sequence, no echo
+                    TxUnsafeData (ucConnNumber, ucKeySeq, ucSeqLen);
+                else if (!ucFnLock) //CTRL+F-key: SSH's own commands
                 {
-                    if (ucUseCrLf)
-                        // Send CR and LF as well
-                        TxUnsafeData (ucConnNumber, ucCrLf, 2);
-                    else //just send cr
-                        TxByte (ucConnNumber, ucTxData);
-                    // Update flag that enter has been hit
-                    ucEnterHit = 1;
+                    ucFnLock = 1;
+                    if (ucFnKey == 1) //CTRL+F1: Start Transfer
+                    {
+                        // Downloads carry binary data, so suspend filtering/translation
+                        // while receiving and restore the previous state afterwards.
+                        ucSavedPtyModifiers = ucPtyModifiers;
+                        if (ucSavedPtyModifiers)
+                            SetPtyModifiers (ucConnNumber, 0);
+                        XYModemGet(ucConnNumber, ucStandardDataTransfer);
+                        if (ucSavedPtyModifiers)
+                            SetPtyModifiers (ucConnNumber, ucSavedPtyModifiers);
+                    }
+                    else if (ucFnKey == 2) //CTRL+F2: Change Echo
+                        ucEcho = !ucEcho;
+                    else if (ucFnKey == 3) //CTRL+F3: Change Cr / CrLf
+                        ucUseCrLf = !ucUseCrLf;
+                    else if (ucFnKey == 4) //CTRL+F4: Toggle deferred/immediate wrap
+                    {
+                        ucWrapMode = !ucWrapMode;
+                        if (ucAnsi)
+                            AnsiSetWrapMode(ucWrapMode);
+                    }
+                    else if (ucFnKey == 5) //CTRL+F5: Exit
+                    {
+                        ucF5Exit = 1;
+                        break;
+                    }
+                    else if (ucFnKey == 6) //CTRL+SHIFT+F1: F11
+                        TxUnsafeData (ucConnNumber, ucKey_F11, 5);
+                    else if (ucFnKey == 7) //CTRL+SHIFT+F2: F12
+                        TxUnsafeData (ucConnNumber, ucKey_F12, 5);
                 }
-                else if (ucTxData == 28) // right?
-                    TxUnsafeData (ucConnNumber, ucCursor_Forward, 3);
-                else if (ucTxData == 29) // left?
-                    TxUnsafeData (ucConnNumber, ucCursor_Backward, 3);
-                else if (ucTxData == 30) // up?
-                    TxUnsafeData (ucConnNumber, ucCursor_Up, 3);
-                else if (ucTxData == 31) // down?
-                    TxUnsafeData (ucConnNumber, ucCursor_Down, 3);
-                else
-                    // Send the byte directly
-                    TxByte (ucConnNumber, ucTxData);
-
-                // If we are echoing our own keys
-                if (ucEcho)
-                {
-                    if (ucTxData != 13)
-                        printChar(ucTxData);
-                    else
-                        print("\r\n");
-                }
+                // Not an F-key sequence (or keys typed after one): send as typed
+                for (i = ucSeqLen; i < ucKeyLen; ++i)
+                    SendKey(ucKeySeq[i], ucUseCrLf);
             }
+            else if (ucTxData)
+                SendKey(ucTxData, ucUseCrLf);
 
             if (IsConnected (ucConnNumber,&uiGetSize))
             {

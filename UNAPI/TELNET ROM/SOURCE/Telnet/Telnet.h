@@ -90,8 +90,20 @@ const unsigned char ucTTYPE2[] = {IAC, SB, CMD_TTYPE, IS, 'A', 'N', 'S', 'I', IA
 //Auxiliary strings
 const unsigned char ucCrLf[3]="\r\n"; //auxiliary
 
+// HOME, INS and DEL as in TERM=cygwin (khome, kich1, kdch1)
+const char ucKey_Home[] = "\x1b[1~";
+const char ucKey_Insert[] = "\x1b[2~";
+const char ucKey_Delete[] = "\x1b[3~";
+// CTRL+SHIFT+F1/F2 are F11/F12; the BIOS generates F6/F7 from FNKSTR
+const char ucKey_F11[] = "\x1b[23~";
+const char ucKey_F12[] = "\x1b[24~";
+// What F1-F10 send, as in the Linux console. They go into FNKSTR, so the
+// BIOS puts them in the key buffer, and SHIFT+F1-F5 give F6-F10 as on any MSX.
+const char ucFnKeySeq[10][6] = {"\x1b[[A", "\x1b[[B", "\x1b[[C", "\x1b[[D", "\x1b[[E",
+                                "\x1b[17~", "\x1b[18~", "\x1b[19~", "\x1b[20~", "\x1b[21~"};
+
 //Versions
-const char ucSWInfoANSI[] = "\x1b[31m> MSX UNAPI TELNET ROM Client v2.00 <\r\n (c) 2026 Oduvaldo Pavan Junior - ducasp@gmail.com\x1b[0m\r\n\r\nWhile connected press:\r\nF2 - Change echo settings\r\nF3 - Toggle Cr or Cr/Lf\r\nF5 - Disconnect and return to main menu\r\n\r\n";
+const char ucSWInfoANSI[] = "\x1b[31m> MSX UNAPI TELNET ROM Client v2.00 <\r\n (c) 2026 Oduvaldo Pavan Junior - ducasp@gmail.com\x1b[0m\r\n\r\nWhile connected press:\r\nCTRL+F2 - Change echo settings\r\nCTRL+F3 - Toggle Cr or Cr/Lf\r\nCTRL+F4 - Toggle deferred/immediate wrap\r\nCTRL+F5 - Disconnect and return to main menu\r\n\r\n";
 const char ucOptionMenu[] = "1 - Connect to HispaMSX BBS\r\n2 - Connect to Sotano MSX BBS\r\n3 - Connect to Terra Brasilis BBS\r\n4 - Enter server name and port to connect to\r\n\r\n";
 
 // Leave this here and do not allocate anything not constant before this, so SDCC will allocate
@@ -113,11 +125,15 @@ unsigned char ucConnNumber; //hold the connection number received by UnapiHelper
 //For data receive parsing
 unsigned char ucRcvData[128];
 
+//For key input: ESC and what follows it in the key buffer (longest F-key sequence)
+unsigned char ucKeySeq[5];
+
 //MSX Variables that we will access
 __at 0xF3B0 unsigned char ucLinLen;
 __at 0xFCA9 unsigned char ucCursorDisplayed;
 __at 0xFBEB unsigned char ucMT6;
 __at 0xFBEC unsigned char ucMT7;
+__at 0xFBED unsigned char ucMT8;
 __at 0xFC9E unsigned int uiJiffy;
 
 #define RcvMemorySize 1024
@@ -128,4 +144,6 @@ Z80_registers regs; //auxiliary structure for asm function calling
 void negotiate(unsigned char *ucBuf);
 void ParseTelnetData(void);
 void SendCursorPosition(unsigned int uiCursorPosition) __z88dk_fastcall;
+void SendKey(unsigned char ucKey, unsigned char ucUseCrLf);
+unsigned char MatchFnKey(unsigned char ucLen, unsigned char *ucSeqLen);
 #endif // _TELNET_HEADER_INCLUDED

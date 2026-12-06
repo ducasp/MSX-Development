@@ -152,6 +152,7 @@ int main(char** argv, int argc)
 	unsigned char fileHandle,error;
 	unsigned char ucFirst = 1;
 	unsigned int uiPrint;
+	unsigned char ucImmediateWrap = 0;
 
     // no bytes read yet
     uiGetSize = 0;
@@ -179,6 +180,11 @@ int main(char** argv, int argc)
 
     EnableBlink(1);
     AnsiInit();
+
+    if ((argc > 1) && ((argv[1][0] == 'i') || (argv[1][0] == 'I')))
+        ucImmediateWrap = 1;
+    if (ucImmediateWrap)
+        AnsiSetWrapMode(0);
 
     // Ok, we are connected, now we stay looping into this state
     // machine until CTRL+E key is pressed or dump finished

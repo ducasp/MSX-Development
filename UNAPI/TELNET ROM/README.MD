@@ -17,6 +17,9 @@ https://github.com/DamnedAngel/MSX-Templates-for-VisualStudio
     - Uses a compact sprintf and a build-time size check to keep the ROM
       within 16KB
     - Built with SDCC 4.5.0
+    - Rebuilt with MSX2ANSI v1.9 DEC Special Graphics (ACS) support,
+      including SGR 10/11 font selection. The regular 16KB ROM still fits;
+      the ANSI_TEST build includes G0/G1 ACS and SGR 10/11 tests.
 
 # CHANGELOG v1.00 ROM
     - Simplified version that fits 16KB ROM
@@ -26,9 +29,10 @@ https://github.com/DamnedAngel/MSX-Templates-for-VisualStudio
     - This version doesn't have X and Y Modem file transfer support
     - This version will show a menu allowing you to choose a few pre-loaded BBS's or
       entering the server name / IP address for any other BBS you want
-    - Since there is no file transfer support, F1 key is unused
-    - To quit a Telnet session if you can't get the other side to disconnect you, hit F5
-    - When connection is lost or F5 is hit, you get back to the menu to select a pre-loaded
+    - Since there is no file transfer support, CTRL+F1 is unused
+    - CTRL+F4 toggles between deferred wrap (default) and immediate wrap
+    - To quit a Telnet session if you can't get the other side to disconnect you, hit CTRL+F5
+    - When connection is lost or CTRL+F5 is hit, you get back to the menu to select a pre-loaded
       BBS or enter the server name / IP address
 
 # CHANGELOG v1.34
@@ -297,21 +301,18 @@ usable, taking a couple of seconds to draw ANSI menus.
 Once the ROM boots you are greeted with a menu showing a few pre-loaded TELNET
 BBS's or you can enter the server address and port if connecting to other server.
 
-Most keys and CTRL+KEY combinations are sent to the telnet server.
+Most keys and CTRL+KEY combinations are sent to the telnet server. F1-F5 send
+the Linux console sequences, SHIFT+F1-F5 send F6-F10, CTRL+SHIFT+F1/F2 send
+F11/F12, and HOME, INS and DEL send ESC[1~, ESC[2~ and ESC[3~. CTRL+HOME and
+CTRL+INS still send CTRL+K and CTRL+R.
 
-To exit the current session, press F5.
-
-By default, echo is ON if server do not negotiate echo, and it will be ON or
-OFF following the server negotiation request. If for some reason that do not
-work, you can press F2 to change the current echo state.
-
-By default, program will send only CR upon pressing ENTER. If that doesn't work
-for the server/BBS you are using, press F3 to change this behavior (there are
-two possible behaviors: default, send only CR, non-default, send CR-LF).
+To exit the current session, press CTRL+F5. CTRL+F2 changes the echo state,
+CTRL+F3 toggles CR/CR-LF, and CTRL+F4 toggles deferred/immediate wrap.
 
 ***KNOWN ISSUES***
 
-MSX2ANSI doesn't support BLINK.
+Blink uses the second VRAM page; the sprite cursor is hidden while blink is
+active. This is a MSX2ANSI limitation.
 
 Redistribution and use of this source code or any derivative works, are
 permitted provided that the following conditions are met:

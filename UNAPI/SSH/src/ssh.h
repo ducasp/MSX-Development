@@ -43,11 +43,13 @@
 const unsigned char ucCrLf[3]="\r\n"; //auxiliary
 
 //Instructions
-const char ucUsage[] = "Usage: ssh <server[:port]> [a] [k] [n] [p] [o] [r] [c]\r\n\r\n"
+const char ucUsage[] = "Usage: ssh <server[:port]> [a] [b] [k] [n] [u] [p] [o] [r] [c]\r\n\r\n"
                        "<server[:port]>: 192.168.0.1:22\r\n\r\n"
                        "a: anonymous connection\r\n"
+                       "b: disable blink support for faster rendering\r\n"
                        "k: keyboard interactive authentication\r\n"
-                       "n: do not use non-ansi filter of implementation\r\n"
+                       "n: enable non-ANSI escape sequence filtering (off by default)\r\n"
+                       "u: disable UTF-8 to CP437 translation (on by default)\r\n"
                        "p: public key authentication\r\n"
                        "o: turns off ANSI rendering and use MSX-DOS text rendering\r\n"
                        "r: if file transfer fails try using this, some BBSs misbehave on file transfers\r\n"
@@ -59,6 +61,17 @@ const char ucCursor_Up[] = "\x1b[A";
 const char ucCursor_Down[] = "\x1b[B";
 const char ucCursor_Forward[] = "\x1b[C";
 const char ucCursor_Backward[] = "\x1b[D";
+// HOME, INS and DEL as in TERM=cygwin (khome, kich1, kdch1)
+const char ucKey_Home[] = "\x1b[1~";
+const char ucKey_Insert[] = "\x1b[2~";
+const char ucKey_Delete[] = "\x1b[3~";
+// CTRL+SHIFT+F1/F2 are F11/F12; the BIOS generates F6/F7 from FNKSTR
+const char ucKey_F11[] = "\x1b[23~";
+const char ucKey_F12[] = "\x1b[24~";
+// What F1-F10 send, as in the Linux console. They go into FNKSTR, so the
+// BIOS puts them in the key buffer, and SHIFT+F1-F5 give F6-F10 as on any MSX.
+const char ucFnKeySeq[10][6] = {"\x1b[[A", "\x1b[[B", "\x1b[[C", "\x1b[[D", "\x1b[[E",
+                                "\x1b[17~", "\x1b[18~", "\x1b[19~", "\x1b[20~", "\x1b[21~"};
 
 //IMPORTANT: You need to check the map compiler generates to make sure this
 //address do not overlap functions, variables, etc
@@ -76,6 +89,7 @@ unsigned char ucEcho; //Echo On?
 unsigned char ucStandardDataTransfer;
 unsigned char ucPubKey; //Using public key authentication?
 unsigned char ucAnsi; //Using ANSI rendering?
+unsigned char ucBlink; //Blink support on?
 unsigned char ucCP437; //Using custom CP437 if MSX1?
 unsigned char ucEnterHit; //user has input enter?
 unsigned char ucWidth40; //Detected 40 Columns or less?
@@ -84,11 +98,15 @@ unsigned char ucConnNumber; //hold the connection number received by UnapiHelper
 //For data receive parsing
 unsigned char ucRcvData[128];
 
+//For key input: ESC and what follows it in the key buffer (longest F-key sequence)
+unsigned char ucKeySeq[5];
+
 //MSX Variables that we will access
 __at 0xF3B0 unsigned char ucLinLen;
 __at 0xFCA9 unsigned char ucCursorDisplayed;
 __at 0xFBEB unsigned char ucMT6;
 __at 0xFBEC unsigned char ucMT7;
+__at 0xFBED unsigned char ucMT8;
 __at 0xFC9E unsigned int uiJiffy;
 
 // Code Page 437 font for MSX1 kindly provided by Piter Punk
@@ -225,5 +243,7 @@ const char ucCP437Font[] = {
 
 unsigned int uiGetSize;
 Z80_registers regs; //auxiliary structure for asm function calling
-unsigned int IsValidInput (char**argv, int argc, unsigned char *ucServer, unsigned char *ucPort, unsigned char *ucAnsiOption, unsigned char *ucMSX1CustomFont, unsigned char *ucAnonymous, unsigned char *ucFilter, unsigned char *ucInteractive, unsigned char *ucPubKeyAuth);
+unsigned int IsValidInput (char**argv, int argc, unsigned char *ucServer, unsigned char *ucPort, unsigned char *ucAnsiOption, unsigned char *ucMSX1CustomFont, unsigned char *ucAnonymous, unsigned char *ucFilter, unsigned char *ucUtf8ToCp437, unsigned char *ucInteractive, unsigned char *ucPubKeyAuth);
 void SendCursorPosition(unsigned int uiCursorPosition) __z88dk_fastcall;
+void SendKey(unsigned char ucKey, unsigned char ucUseCrLf);
+unsigned char MatchFnKey(unsigned char ucLen, unsigned char *ucSeqLen);

@@ -8,6 +8,10 @@
       as adding full Blink Support (always regular speed, fast speed blink
       will work as regular due to only having two pages to switch to create
       the blink effect).
+    - Rebuilt with MSX2ANSI v1.9 DEC Special Graphics (ACS) support,
+      including SGR 10/11 font selection. The file buffer moved to 0x4000 so
+      it no longer overlaps the larger library code; it ends at 0xC000, below
+      the ROM library data block.
 
 # FIRST RELEASE v0.10
 
@@ -34,7 +38,8 @@ serve as an example of usage of MSX2ANSI sdcc library.
 
 ansdmp filename.ext
 
-ANSDMP requires MSX2ANSI v1.8, which adds blink support.
+ANSDMP requires MSX2ANSI v1.9, which adds DEC Special Graphics (ACS)
+line-drawing support.
 
 ***IMPORTANT COMPILATION NOTES***
 

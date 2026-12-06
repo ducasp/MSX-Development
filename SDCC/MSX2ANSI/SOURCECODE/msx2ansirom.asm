@@ -137,6 +137,15 @@
 
 	.area _CODE
 
+; ACS charset state. These live outside the copied data block, but inside
+; the 390-byte reservation at 0xC002-0xC187. AnsiInit clears them.
+ACSG0		.equ	#0xC180
+ACSG1		.equ	#0xC181
+ACSShift	.equ	#0xC182
+ACSActive	.equ	#0xC183
+WrapPending	.equ	#0xC184
+WrapMode	.equ	#0xC185
+
 
 ;
 ; C Functions area
@@ -160,9 +169,27 @@ _AnsiInit::
 	LD	DE,#0XC002
 	LD	HL,#OrgAddress
 	LDIR
+	; The renderer indexes ColorTable with a low-byte ADD; the 4-byte table
+	; must not cross a 256-byte page. Fail fast if a layout change breaks it.
+	LD	A,#0xC002 + #ColorTable - #OrgAddress
+	CP	#0xFD
+	JR	C,AnsiInit.ColorTableOK
+AnsiInit.ColorTableFail:
+	DI
+	HALT
+	JR	AnsiInit.ColorTableFail
+AnsiInit.ColorTableOK:
 	CALL	V9938_Init			; Initialize screen mode, etc
 	CALL	V9938_InitCursor	; Initialize cursor and return 
 	CALL	V9938_ClearScreen	; Clear screen
+	XOR	A
+	LD	(#ACSG0),A
+	LD	(#ACSG1),A
+	LD	(#ACSShift),A
+	LD	(#ACSActive),A
+	LD	(#WrapPending),A
+	INC	A
+	LD	(#WrapMode),A
 	POP	IY
 	POP	IX						; Restore IX, IY so C won't have issues
 	RET
@@ -178,6 +205,21 @@ _EnableBlink::
 _AnsiSetBlink::
 	LD	A,L
 	LD	(#0xC17F),A
+	RET
+
+
+; AnsiSetWrapMode - L: 0 = immediate wrap, any other value = deferred wrap
+;
+; void AnsiSetWrapMode(unsigned char ucMode) __z88dk_fastcall
+;
+; Call this after AnsiInit. The default is deferred wrap.
+_AnsiSetWrapMode::
+	LD	A,L
+	OR	A
+	JR	Z,AnsiSetWrapMode.Store
+	LD	A,#0x01
+AnsiSetWrapMode.Store:
+	LD	(#WrapMode),A
 	RET
 
 
@@ -231,8 +273,12 @@ _AnsiEndBuffer::
 EndBuffer:
 	LD	A,#1
 	LD (#0XC002 + #CursorUpdt - #OrgAddress),A
+	LD	A,(#WrapPending)		; Refreshing the cursor is not a move
+	PUSH	AF
 	CALL	V9938_SetCursorX
 	CALL	V9938_SetCursorY	; Set cursor position
+	POP	AF
+	LD	(#WrapPending),A
 	LD	A,(#0XC002 + #CursorOn - #OrgAddress)
 	OR	A
 	RET	Z	
@@ -286,7 +332,7 @@ BufferChar:
 	LD	C,A						; Save char in C
 	LD	A,(#0XC002 + #ANSI_M - #OrgAddress)
 	OR	A
-	JR	NZ,BufferChar.CNT		; Esc processing going on
+	JP	NZ,BufferChar.CNT		; Esc processing going on
 	LD	A,C
 	CP	#27						; Is character ESC?
 	JR	Z,BufferChar.ESC		; Yes, so treat ESC buffer
@@ -294,19 +340,7 @@ BufferChar:
 	CP	#0x20				
 	JR	C,BufferChar.CCode		; If less than 0x20 (space), a control character
 BufferChar.NotCCode:	
-	LD	(#0XC002 + #LastChar - #OrgAddress),A
-	CALL	V9938_PrintChar		; Call the print routine for our chip
-	LD	A,(#0XC002 + #CursorCol - #OrgAddress)			; Get Current Cursor Position
-	INC	A						; Increment it
-	LD	(#0XC002 + #CursorCol - #OrgAddress),A			; Save
-	CP	#80						; Time to line feed?
-	JR	NC,BufferChar.LF		; If 80 or greater feed the line, and line feed will return to printtext loop
-	; Otherwise
-	JP	V9938_SetCursorX		; Set cursor on screen, it will return from there as it is done after this
-BufferChar.LF:
-	XOR	A
-	LD	(#0XC002 + #CursorCol - #OrgAddress),A			; Save new cursor position
-	JP	LFeedSub				; Feed the line and return from there
+	JP	PrintCharSub			; Print it, it will return from there
 BufferChar.CCode:	
 	; Check if it is a control character and do the action, otherwise print it
 	CP	#13
@@ -321,6 +355,33 @@ BufferChar.CCode:
 	JP	Z,HTabSub
 	CP	#7
 	JP	Z,BellSub
+	CP	#0x0E						; SO: shift out to G1
+	JP	Z,BufferChar.SO
+	CP	#0x0F						; SI: shift in to G0
+	JP	Z,BufferChar.SI
+	JP	BufferChar.NotCCode
+BufferChar.SO:
+	LD	A,(#ACSG1)
+	OR	A
+	JR	Z,BufferChar.SO.GLYPH
+	LD	A,#0x01
+	LD	(#ACSShift),A
+	LD	(#ACSActive),A
+	RET
+BufferChar.SO.GLYPH:
+	LD	A,#0x0E
+	JP	BufferChar.NotCCode
+BufferChar.SI:
+	LD	A,(#ACSG1)
+	OR	A
+	JR	Z,BufferChar.SI.GLYPH
+	XOR	A
+	LD	(#ACSShift),A
+	LD	A,(#ACSG0)
+	LD	(#ACSActive),A
+	RET
+BufferChar.SI.GLYPH:
+	LD	A,#0x0F
 	JP	BufferChar.NotCCode
 	; It is ESC
 BufferChar.ESC:	
@@ -550,22 +611,10 @@ PrintText.RLP:
 	CP	#0x20				
 	JR	C,PrintText.RLP.CC		; If less than 0x20 (space), a control character
 PrintText.RLP.NOCC:	
-	LD	(#0XC002 + #LastChar - #OrgAddress),A
 	PUSH	HL					; Save Pointer
-	CALL	V9938_PrintChar		; Call the print routine for our chip
+	CALL	PrintCharSub		; Print it
 	POP	HL						; Restore Pointer
-	LD	A,(#0XC002 + #CursorCol - #OrgAddress)			; Get Current Cursor Position
-	INC	A						; Increment it
-	LD	(#0XC002 + #CursorCol - #OrgAddress),A			; Save
-	CP	#80						; Time to line feed?
-	JR	NC,PrintText.RLP.LFeed	; If 80 or greater feed the line, and line feed will return to printtext loop
-	; Otherwise
-	CALL	V9938_SetCursorX	; Set cursor on screen	
-	JP	PrintText.RLP			; If up to position 80, done	
-PrintText.RLP.LFeed:
-	XOR	A
-	LD	(#0XC002 + #CursorCol - #OrgAddress),A
-	JP	LineFeed
+	JP	PrintText.RLP
 PrintText.RLP.CC:	
 	; Check if it is a control character and do the action, otherwise print it
 	OR	A
@@ -584,6 +633,33 @@ PrintText.RLP.CC:
 	JP	Z,HorizontalTab
 	CP	#7
 	JP	Z,Bell					
+	CP	#0x0E
+	JP	Z,PrintText.SO
+	CP	#0x0F
+	JP	Z,PrintText.SI
+	JP	PrintText.RLP.NOCC
+PrintText.SO:
+	LD	A,(#ACSG1)
+	OR	A
+	JR	Z,PrintText.SO.GLYPH
+	LD	A,#0x01
+	LD	(#ACSShift),A
+	LD	(#ACSActive),A
+	JP	PrintText.RLP
+PrintText.SO.GLYPH:
+	LD	A,#0x0E
+	JP	PrintText.RLP.NOCC
+PrintText.SI:
+	LD	A,(#ACSG1)
+	OR	A
+	JR	Z,PrintText.SI.GLYPH
+	XOR	A
+	LD	(#ACSShift),A
+	LD	A,(#ACSG0)
+	LD	(#ACSActive),A
+	JP	PrintText.RLP
+PrintText.SI.GLYPH:
+	LD	A,#0x0F
 	JP	PrintText.RLP.NOCC
 
 
@@ -632,6 +708,12 @@ EscapeCode:
 	JP	Z,VT100_SCP
 	CP	#'8'
 	JP	Z,VT100_RCP
+	CP	#'M'
+	JP	Z,VT100_RI				; Reverse Index
+	CP	#'('
+	JP	Z,EscapeCode.G0
+	CP	#')'
+	JP	Z,EscapeCode.G1
 	; ISO-2022 / ESC + intermediate(s) + final: consume up to the final
 	CP	#0x20
 	JR	C,EscapeCode.DONE
@@ -648,6 +730,50 @@ EscapeCode.CONSUME:
 	JR	C,EscapeCode.CONSUME
 EscapeCode.DONE:
 	JP	PrintText.RLP
+EscapeCode.G0:
+	LD	A,(HL)
+	INC	HL
+	CP	#'0'
+	JR	NZ,EscapeCode.G0_OFF
+	LD	A,#0x01
+	LD	(#ACSG0),A
+	LD	A,(#ACSShift)
+	OR	A
+	JR	NZ,EscapeCode.DONE
+	LD	A,#0x01
+	LD	(#ACSActive),A
+	JR	EscapeCode.DONE
+EscapeCode.G0_OFF:
+	XOR	A
+	LD	(#ACSG0),A
+	LD	A,(#ACSShift)
+	OR	A
+	JR	NZ,EscapeCode.DONE
+	XOR	A
+	LD	(#ACSActive),A
+	JR	EscapeCode.DONE
+EscapeCode.G1:
+	LD	A,(HL)
+	INC	HL
+	CP	#'0'
+	JR	NZ,EscapeCode.G1_OFF
+	LD	A,#0x01
+	LD	(#ACSG1),A
+	LD	A,(#ACSShift)
+	OR	A
+	JR	Z,EscapeCode.DONE
+	LD	A,#0x01
+	LD	(#ACSActive),A
+	JR	EscapeCode.DONE
+EscapeCode.G1_OFF:
+	XOR	A
+	LD	(#ACSG1),A
+	LD	A,(#ACSShift)
+	OR	A
+	JR	Z,EscapeCode.DONE
+	XOR	A
+	LD	(#ACSActive),A
+	JR	EscapeCode.DONE
 
 
 Parameters:
@@ -1133,19 +1259,7 @@ ANSI_REP.RLP:
 	LD	A,(#0XC002 + #LastChar - #OrgAddress)
 	PUSH	BC
 	PUSH	HL			
-	CALL	V9938_PrintChar		; Call the print routine for our chip
-	LD	A,(#0XC002 + #CursorCol - #OrgAddress)			; Get Current Cursor Position
-	INC	A						; Increment it
-	LD	(#0XC002 + #CursorCol - #OrgAddress),A			; Save
-	PUSH	AF			
-	CALL	V9938_SetCursorX	; Set cursor on screen	
-	POP	AF		
-	CP	#80				
-	JR	C,ANSI_REP.ELP			; If up to position 80, done
-	XOR	A				
-	LD	(#0XC002 + #CursorCol - #OrgAddress),A			; Otherwise cursor is back to position 0
-	CALL	LFeedSub			; And feed the line
-ANSI_REP.ELP:
+	CALL	PrintCharSub		; Print it
 	POP	HL
 	POP	BC
 	DJNZ	ANSI_REP.RLP		; It's the end? No? Repeat!
@@ -1469,6 +1583,10 @@ ANSI_SGR.RLP:
 	JP	Z,ANSI_SGR.URV			; UN-REVERSE COLORS
 	CP	#28
 	JP	Z,ANSI_SGR.RVL			; REVEAL
+	CP	#10
+	JP	Z,ANSI_SGR.FONT0		; PRIMARY FONT (ACS OFF)
+	CP	#11
+	JP	Z,ANSI_SGR.FONT1		; ALTERNATE FONT (ACS ON)
 	CP	#30
 	JP	C,ANSI_SGR.UNK			; UNKNOWN / UNSUPPORTED
 	CP	#38
@@ -1543,6 +1661,14 @@ ANSI_SGR.RES:					; RESET ATTRIBUTES
 	LD	A,#0x07
 	LD	(#0XC002 + #ForeColor - #OrgAddress),A
 	JR	ANSI_SGR.CLR
+ANSI_SGR.FONT0:
+	XOR	A
+	LD	(#ACSActive),A
+	JP	ANSI_SGR.UNK
+ANSI_SGR.FONT1:
+	LD	A,#0x01
+	LD	(#ACSActive),A
+	JP	ANSI_SGR.UNK
 ANSI_SGR.BLD:	
 	LD	A,#0x01
 	LD	(#0XC002 + #HiLighted - #OrgAddress),A
@@ -1737,6 +1863,23 @@ VT52_HOME:
 	JP	PrintText.RLP
 
 
+; ESC M (Reverse Index): cursor up one row, or scroll down on the top row.
+VT100_RI:
+	LD	A,(#0XC002 + #CursorRow - #OrgAddress)
+	OR	A
+	JR	Z,VT100_RI.SCR
+	DEC	A
+	LD	(#0XC002 + #CursorRow - #OrgAddress),A
+	JR	VT100_RI.SET
+VT100_RI.SCR:
+	PUSH	HL					; Text pointer: ScrollDown clobbers HL
+	CALL	V9938_ScrollDown
+	POP	HL
+VT100_RI.SET:
+	CALL	V9938_SetCursorY
+	JP	PrintText.RLP
+
+
 VT100_SCP:
 	LD	(#0XC002 + #EndAddress - #OrgAddress),HL
 	JP	ANSI_SCP
@@ -1788,6 +1931,53 @@ CBTabSub:
 	XOR	A						; Positions belows 0 are 0
 CBTabSub.SCP:
 	JR	HTabSub.SCP
+
+
+; Print the character in A at the cursor and advance it.
+; In deferred-wrap mode the cursor stays in the last column and the next
+; printable character wraps first, as on a VT100/xterm.
+PrintCharSub:
+	LD	(#0XC002 + #LastChar - #OrgAddress),A
+	LD	C,A
+	LD	A,(#WrapMode)
+	OR	A
+	JR	Z,PrintCharSub.IMMEDIATE
+	LD	A,(#WrapPending)
+	OR	A
+	JR	Z,PrintCharSub.PRT
+	XOR	A
+	LD	(#0XC002 + #CursorCol - #OrgAddress),A
+	PUSH	BC
+	CALL	LFeedSub
+	POP	BC
+PrintCharSub.PRT:
+	LD	A,C
+	CALL	V9938_PrintChar
+	LD	A,(#0XC002 + #CursorCol - #OrgAddress)
+	CP	#79
+	JR	NC,PrintCharSub.PENDING
+	INC	A
+	LD	(#0XC002 + #CursorCol - #OrgAddress),A
+	JP	V9938_SetCursorX
+PrintCharSub.PENDING:
+	LD	A,#0x01
+	LD	(#WrapPending),A
+	RET
+PrintCharSub.IMMEDIATE:
+	XOR	A
+	LD	(#WrapPending),A
+	LD	A,C
+	CALL	V9938_PrintChar
+	LD	A,(#0XC002 + #CursorCol - #OrgAddress)
+	INC	A
+	LD	(#0XC002 + #CursorCol - #OrgAddress),A
+	CP	#80
+	JR	NC,PrintCharSub.WRAP
+	JP	V9938_SetCursorX
+PrintCharSub.WRAP:
+	XOR	A
+	LD	(#0XC002 + #CursorCol - #OrgAddress),A
+	JP	LFeedSub
 
 
 LineFeed:
@@ -2073,6 +2263,27 @@ V9938_CursorColor.CCLRLOOP:
 
 
 V9938_PrintChar:
+	LD	C,A
+	LD	A,(#ACSActive)
+	OR	A
+	JR	Z,V9938_PrintChar.ACS_DONE
+	LD	A,C
+	CP	#0x5F
+	JR	C,V9938_PrintChar.ACS_DONE
+	CP	#0x7F
+	JR	NC,V9938_PrintChar.ACS_DONE
+	SUB	#0x5F
+	LD	HL,#ACSTable
+	ADD	A,L
+	LD	L,A
+	JR	NC,V9938_PrintChar.ACS_LOOKUP
+	INC	H
+V9938_PrintChar.ACS_LOOKUP:
+	LD	A,(HL)
+	JR	V9938_PrintChar.ACS_STORE
+V9938_PrintChar.ACS_DONE:
+	LD	A,C
+V9938_PrintChar.ACS_STORE:
 	LD	(#0XC002 + #BlinkChar - #OrgAddress),A
 	CALL	BlinkPrepareChar
 	LD	A,(#0XC002 + #BlinkActive - #OrgAddress)
@@ -2706,6 +2917,8 @@ V9938_ScrollDown:
 
 
 V9938_SetCursorX:
+	XOR	A
+	LD	(#WrapPending),A		; A cursor move cancels a pending wrap
 	LD	A,(#0XC002 + #CursorCol - #OrgAddress)
 	LD	B,A
 	ADD	A,A
@@ -2745,6 +2958,8 @@ V9938_SetCursorX.SETDXH:
 
 
 V9938_SetCursorY:
+	XOR	A
+	LD	(#WrapPending),A		; A cursor move cancels a pending wrap
 	LD	A,(#0XC002 + #CursorRow - #OrgAddress)
 	ADD	A,A
 	ADD	A,A
@@ -3929,6 +4144,9 @@ BlinkTmpCount:	.db	#0x00
 
 LastChar:	.db	#0x65
 
+; ACS charset state (ACSG0/ACSG1/ACSShift/ACSActive) is at the fixed
+; addresses 0xC180-0xC183, outside this copied data block.
+
 ANSI_M:		.db	#0x00			; 0 idle, 27 ESC, 91 CSI, x/y, FA/FB string+ESC, FC OSC, FD DCS/APC/PM, FE ESC-int, FF discard
 ANSI_P:		.dw	#0XC002 + #ANSI_S - #OrgAddress			; Point the next free position in buffer
 ANSI_S:		.ds	0x20			; Buffer to hold the ANSI command or data received to print
@@ -3941,6 +4159,9 @@ Parameters.PPT:	.dw	#0XC002 + #Parameters.PRM - #OrgAddress
 Parameters.PRM:	.db	#0x00,#0x00,#0x00,#0x00,#0x00,#0x00,#0x00,#0x00
 		.db	#0x00,#0x00,#0x00,#0x00,#0x00,#0x00,#0x00,#0x00
 
+; Must stay within one 256-byte page: V9938_PrintChar/BlinkColorLookup use
+; low-byte ADD. At the current layout it is copied to 0xC0EA-0xC0ED; AnsiInit
+; checks the runtime address and hangs if a future layout moves it across a page.
 ColorTable:	.db	#0x00,#0x0F,#0xF0,#0xFF
 
 SPRITEPOS.X:	.db #0x00
@@ -4032,6 +4253,41 @@ RAM_ANSI_CGP.CALL_VEC:
 
 Data.End:
 	.db	#0x00
+
+; DEC Special Graphics (ACS) to CP437 translation, indexed by char - 0x5F.
+ACSTable:
+	.db #0x20	; 0x5F _  blank
+	.db #0x04	; 0x60 `  diamond
+	.db #0xB1	; 0x61 a  checkerboard
+	.db #0x09	; 0x62 b  HT symbol
+	.db #0x0C	; 0x63 c  FF symbol
+	.db #0x0D	; 0x64 d  CR symbol
+	.db #0x0A	; 0x65 e  LF symbol
+	.db #0xF8	; 0x66 f  degree
+	.db #0xF1	; 0x67 g  plus/minus
+	.db #0x23	; 0x68 h  board of squares
+	.db #0x0F	; 0x69 i  lantern
+	.db #0xD9	; 0x6A j  lower-right corner
+	.db #0xBF	; 0x6B k  upper-right corner
+	.db #0xDA	; 0x6C l  upper-left corner
+	.db #0xC0	; 0x6D m  lower-left corner
+	.db #0xC5	; 0x6E n  crossing
+	.db #0xC4	; 0x6F o  scan line 1
+	.db #0xC4	; 0x70 p  scan line 3
+	.db #0xC4	; 0x71 q  horizontal line
+	.db #0xC4	; 0x72 r  scan line 7
+	.db #0xC4	; 0x73 s  scan line 9
+	.db #0xC3	; 0x74 t  left tee
+	.db #0xB4	; 0x75 u  right tee
+	.db #0xC1	; 0x76 v  bottom tee
+	.db #0xC2	; 0x77 w  top tee
+	.db #0xB3	; 0x78 x  vertical line
+	.db #0xF3	; 0x79 y  less/equal
+	.db #0xF2	; 0x7A z  greater/equal
+	.db #0xE3	; 0x7B {  pi
+	.db #0x21	; 0x7C |  not equal
+	.db #0x9C	; 0x7D }  pound
+	.db #0xF9	; 0x7E ~  bullet
 
 FontData:
 	.db #0x00,#0x00,#0x00,#0x00,#0x00,#0x00,#0x00,#0x00	;000 / 0x00 - NUL - Not printable

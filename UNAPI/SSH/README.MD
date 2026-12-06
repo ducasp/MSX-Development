@@ -9,7 +9,10 @@
     - Base is Telnet 1.34
     - Support to Keyboard Interactive, User public key, anonymous and regular
       username/password authentication
-    - Support to filter OSC escape codes
+    - Optional non-ANSI escape sequence filtering (off by default)
+    - UTF-8 to CP437 translation (on by default when supported)
+    - Blink support is enabled by default; use b to disable it
+    - MSX2ANSI DEC Special Graphics (ACS) line drawing
     - Support MSX 1 (why? not sure, but it does)
 
 # DESCRIPTION
@@ -21,7 +24,7 @@ UNAPI adapter is compatible with MSX1.
 
 # USAGE
 
-ssh server:port [a] [k] [n] [p] [o] [r] [C]
+ssh server:port [a] [b] [k] [n] [u] [p] [o] [r] [c]
 
 server:port: 192.168.0.1 or conchaos.synchro.net
 
@@ -31,9 +34,15 @@ server:port: 192.168.0.1 or conchaos.synchro.net
 a - Will try anonymous connection, even though documment I don't think any place
 supports it.
 
+b - Disables blink support for faster rendering. Blink is on by default.
+
 k - Keyboard Interactive authentication.
 
-n - Disables usage of non-ANSI escape sequence filtering if implementation has it.
+n - Enables non-ANSI escape sequence filtering if the implementation has it.
+Filtering is off by default.
+
+u - Disables UTF-8 to CP437 translation. Translation is on by default when the
+implementation supports it.
 
 p - public key authentication, uses the key loaded or generated in the implementation
 to authenticate the user
@@ -46,26 +55,34 @@ not like the timing of MSX and they do not work no matter what.
 
 c - turns off custom CP437 that is loaded ONLY when a MSX1 is detected
 
-Most keys and CTRL+KEY combinations are sent to the shell.
+Filtering and UTF-8 to CP437 translation are set on the SSH implementation
+after the connection opens. They are temporarily disabled during X/YMODEM
+downloads and restored when the transfer finishes or fails.
 
-To exit the program, press F5.
+Most keys and CTRL+KEY combinations are sent to the shell. F1-F5 send the
+Linux console sequences, SHIFT+F1-F5 send F6-F10, CTRL+SHIFT+F1/F2 send
+F11/F12, and HOME, INS and DEL send ESC[1~, ESC[2~ and ESC[3~. CTRL+HOME and
+CTRL+INS still send CTRL+K and CTRL+R.
 
-By default, echo is OFF. If for some reason that do not work, you can press F2 to change
-the current echo state.
+The client's own commands are CTRL+F1 (file transfer), CTRL+F2 (echo),
+CTRL+F3 (CR/CR-LF), CTRL+F4 (deferred/immediate wrap) and CTRL+F5 (exit).
+
+By default, echo is OFF. If for some reason that do not work, you can press
+CTRL+F2 to change the current echo state.
 
 By default, program will send only CR upon pressing ENTER. If that doesn't work
-for the server/BBS you are using, press F3 to change this behavior (there are
-two possible behaviors: default, send only CR, non-default, send CR-LF).
+for the server/BBS you are using, press CTRL+F3 to change this behavior (there
+are two possible behaviors: default, send only CR, non-default, send CR-LF).
 
 To use the file download capabilities of this ssh client, once the server is
-ready to send files, press F1 and then type the filename if XMODEM is being
+ready to send files, press CTRL+F1 and then type the filename if XMODEM is being
 used, or Y if it is a YMODEM transfer, or G for YMODEM-G. On recent Synchronet BBSs this
 feature do not seems to be working fully.
 
 My recommendation is YMODEM-G, it is way faster due to not having to wait for
 client confirmation before sending the next packet. Most BBS's, like HISPAMSX,
 even though not listing YMODEM-G as an option, will use YMODEM-G if you choose
-YMODEM at the BBS end and YMODEM-G after pressing CTRL+B.
+YMODEM at the BBS end and YMODEM-G after pressing CTRL+F1.
 
 ***KNOWN ISSUES***
 
@@ -93,6 +110,10 @@ You will need the following libraries:
 
     - Konamiman's ASM.LIB ( https://www.konamiman.com/msx/sdcc/asmlib.zip )
     - Oduvaldo & Tobias Keizer MSX2ANSI.LIB ( https://github.com/ducasp/MSX-Development/tree/master/SDCC/MSX2ANSI )
+
+The tested build uses SDCC 4.1.0 and the old Fusion-C ABI. See
+BUILDINSTRUCTIONS.MD and run BUILD_SSH_410.PS1. SDCC 4.5's default runtime ABI
+is not compatible with the current Fusion-C and ASMLIB libraries.
 
 I recommend using Code::Blocks, it is a full featured UI that will allow you to check references, etc.
 

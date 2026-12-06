@@ -46,7 +46,7 @@ unapi_code_block helperCodeBlock, helperCodeBlockTCP;
 Z80_registers helperRegs; //auxiliary structure for asm function calling
 char chHelperString[128];
 
-unsigned char InitializeUNAPIS (unsigned char * ucInteractiveAuth, unsigned char * ucFilter, unsigned char * ucHostKeyVerification, unsigned char * ucPubKeyAuth)
+unsigned char InitializeUNAPIS (unsigned char * ucInteractiveAuth, unsigned char * ucFilter, unsigned char * ucUtf8ToCp437, unsigned char * ucHostKeyVerification, unsigned char * ucPubKeyAuth)
 {
     unsigned char uchRet = 0;
     uint uiSpecVersion;
@@ -174,7 +174,17 @@ unsigned char InitializeUNAPIS (unsigned char * ucInteractiveAuth, unsigned char
                 }
             }
             if ((ucCapH&16) == 0)
+            {
+                if (*ucFilter)
+                    print("Non-ANSI escape sequence filtering is not supported by this implementation\r\n");
                 *ucFilter = 0;
+            }
+            if ((ucCapH&128) == 0)
+            {
+                if (*ucUtf8ToCp437)
+                    print("UTF-8 to CP437 translation is not supported by this implementation\r\n");
+                *ucUtf8ToCp437 = 0;
+            }
             if (ucCapH&32)
                 *ucHostKeyVerification = 1;
             else
@@ -404,7 +414,7 @@ unsigned char GetChallenge (unsigned char ucConnNumber, unsigned char * ucBuffer
     return helperRegs.Bytes.A;
 }
 
-unsigned char OpenSingleConnection (unsigned char * username, unsigned char * password, unsigned char * uchHost, unsigned char * uchPort, unsigned char * uchConn, unsigned char ucAnonymous, unsigned char ucInteractive, unsigned char ucFilter, unsigned char ucHostKeyVerification, unsigned char ucPubKey)
+unsigned char OpenSingleConnection (unsigned char * username, unsigned char * password, unsigned char * uchHost, unsigned char * uchPort, unsigned char * uchConn, unsigned char ucAnonymous, unsigned char ucInteractive, unsigned char ucHostKeyVerification, unsigned char ucPubKey)
 {
     unsigned char uchRet;
     unsigned char uchIP[4];
@@ -442,8 +452,6 @@ unsigned char OpenSingleConnection (unsigned char * username, unsigned char * pa
             strcpy(&paramsBlock[8],username);
             strcpy(&paramsBlock[9+strlen(username)],password);
         }
-        if (ucFilter)
-            paramsBlock[7] |= 8;
         if (ucHostKeyVerification)
             paramsBlock[7] |= 16;
 #ifdef UNAPIHELPER_VERBOSE
@@ -510,5 +518,13 @@ unsigned char SetTermWindow (unsigned char Rows, unsigned char Columns)
     helperRegs.Bytes.H = Rows;
     helperRegs.Bytes.L = Columns;
     UnapiCall(&helperCodeBlock, SSH_WIN_SIZE, &helperRegs, REGS_MAIN, REGS_MAIN);
+    return helperRegs.Bytes.A;
+}
+
+unsigned char SetPtyModifiers (unsigned char ucConnNumber, unsigned char ucModifiers)
+{
+    helperRegs.Bytes.B = ucConnNumber;
+    helperRegs.UWords.HL = ucModifiers;
+    UnapiCall(&helperCodeBlock, SSH_PTY_MODIFIER, &helperRegs, REGS_MAIN, REGS_MAIN);
     return helperRegs.Bytes.A;
 }

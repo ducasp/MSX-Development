@@ -1,0 +1,16 @@
+[2J[H[37mG0 ACS test (expect box, not letters):[0m
+(0lqqqqqqqk
+x       x
+tqqqqqqqu
+x       x
+mqqqqqqqj
+(B[37mAfter ESC(B, literal: lqqqk  x  mqqqj[0m
+
+[37mG1 ACS test (expect box, not letters):[0m
+(B)0lqqqqqqqk
+x       x
+tqqqqqqqu
+x       x
+mqqqqqqqj
+)B[37mAfter ESC)B, low glyphs should print: [0m 
+Press any key to continue...

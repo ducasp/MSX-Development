@@ -2,10 +2,12 @@
 --
 -- telnet.h
 --   Simple TELNET client using UNAPI for MSX.
---   Revision 2.00
+--   Revision 2.01
 --
 -- Requires SDCC and Fusion-C library to compile
 -- Copyright (c) 2019-2026 Oduvaldo Pavan Junior ( ducasp@gmail.com )
+-- Copyright (c) Piter Punk - ANSI Library Improvements
+-- Copyright (c) JCCyC - ANSI Library Improvements and Function Keys sent over terminal
 -- All rights reserved.
 --
 -- Redistribution and use of this source code or any derivative works, are
@@ -104,17 +106,28 @@ const char ucUsage[] = "Usage: telnet <server[:port]> [a] [b] [r] [o] [c]\r\n\r\
 
 //Versions
 #ifndef AO_FOSSIL_ADAPTER
-const char ucSWInfo[] = "> MSX UNAPI TELNET Client v2.00 <\r\n (c) 2019-2026 Oduvaldo Pavan Junior - ducasp@gmail.com\r\n\r\n";
-const char ucSWInfoANSI[] = "\x1b[31m> MSX UNAPI TELNET Client v2.00 <\r\n (c) 2019-2026 Oduvaldo Pavan Junior - ducasp@gmail.com\x1b[0m\r\n";
+const char ucSWInfo[] = "> MSX UNAPI TELNET Client v2.01 <\r\n (c) 2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp\r\n\r\n";
+const char ucSWInfoANSI[] = "\x1b[31m> MSX UNAPI TELNET Client v2.01 <\r\n (c) 2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp\x1b[0m\r\n";
 #else
-const char ucSWInfo[] = "> MSX BaDCaT ANSI Terminal v2.00 <\r\n(c) 2019-2026 Oduvaldo Pavan Junior - ducasp@gmail.com\r\nContributor: Andres Ortiz\r\n\r\n";
-const char ucSWInfoANSI[] = "\x1b[37m> MSX BaDCaT ANSI Terminal v2.00 <\r\n\x1b[31m(c) 2019-2026 Oduvaldo Pavan Junior - ducasp@gmail.com\r\nContributor: Andres Ortiz\r\n\r\n";
+const char ucSWInfo[] = "> MSX BaDCaT ANSI Terminal v2.01 <\r\n (c) 2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp\r\n Contributor: Andres Ortiz\r\n\r\n";
+const char ucSWInfoANSI[] = "\x1b[37m> MSX BaDCaT ANSI Terminal v2.01 <\r\n\x1b[31m (c) 2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp\r\nContributor: Andres Ortiz\r\n\r\n";
 unsigned char serialmode = 0;
 #endif
 const char ucCursor_Up[] = "\x1b[A";
 const char ucCursor_Down[] = "\x1b[B";
 const char ucCursor_Forward[] = "\x1b[C";
 const char ucCursor_Backward[] = "\x1b[D";
+// HOME, INS and DEL as in TERM=cygwin (khome, kich1, kdch1)
+const char ucKey_Home[] = "\x1b[1~";
+const char ucKey_Insert[] = "\x1b[2~";
+const char ucKey_Delete[] = "\x1b[3~";
+// CTRL+SHIFT+F1/F2 are F11/F12; the BIOS generates F6/F7 from FNKSTR
+const char ucKey_F11[] = "\x1b[23~";
+const char ucKey_F12[] = "\x1b[24~";
+// What F1-F10 send, as in the Linux console. They go into FNKSTR, so the
+// BIOS puts them in the key buffer, and SHIFT+F1-F5 give F6-F10 as on any MSX.
+const char ucFnKeySeq[10][6] = {"\x1b[[A", "\x1b[[B", "\x1b[[C", "\x1b[[D", "\x1b[[E",
+                                "\x1b[17~", "\x1b[18~", "\x1b[19~", "\x1b[20~", "\x1b[21~"};
 // Code Page 437 font for MSX1 kindly provided by Piter Punk
 const char ucCP437Font[] = {
     0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x3C,0x42,0xA5,0x81,0xA5,0x99,0x42,0x3C,
@@ -263,12 +276,16 @@ unsigned char ucConnNumber; //hold the connection number received by UnapiHelper
 //For data receive parsing
 unsigned char ucRcvData[128];
 
+//For key input: ESC and what follows it in the key buffer (longest F-key sequence)
+unsigned char ucKeySeq[5];
+
 //MSX Variables that we will access
 __at 0xFAFC unsigned char ucMODE;
 __at 0xF3B0 unsigned char ucLinLen;
 __at 0xFCA9 unsigned char ucCursorDisplayed;
 __at 0xFBEB unsigned char ucMT6;
 __at 0xFBEC unsigned char ucMT7;
+__at 0xFBED unsigned char ucMT8;
 
 //IMPORTANT: You need to check the map compiler generates to make sure this
 //address do not overlap functions, variables, etc
@@ -288,4 +305,6 @@ void negotiate(unsigned char *ucBuf);
 unsigned int IsValidInput (char**argv, int argc, unsigned char *ucServer, unsigned char *ucPort, unsigned char *ucAnsiOption, unsigned char *ucMSX1CustomFont);
 void ParseTelnetData(void);
 void SendCursorPosition(unsigned int uiCursorPosition) __z88dk_fastcall;
+void SendKey(unsigned char ucKey, unsigned char ucUseCrLf);
+unsigned char MatchFnKey(unsigned char ucLen, unsigned char *ucSeqLen);
 #endif // _TELNET_HEADER_INCLUDED

@@ -329,11 +329,101 @@ void main(void)
     {
         AnsiPutChar(i);
     }
-    AnsiPrint("\r\n\r\nDone. Loop.\r\n");
+    AnsiPrint("\r\n\r\nACS G0 (expect box):\r\n");
+    AnsiPrint("\x1b(0lqqqqqqqk\r\nx       x\r\nmqqqqqqqj\x1b(B\r\n");
+    AnsiPrint("After ESC(B: lqqqk x mqqqj\r\n\r\nACS G1 (expect box):\r\n");
+    AnsiPrint("\x1b(B\x1b)0\x0elqqqqqqqk\x0f\r\n\x0ex       x\x0f\r\n\x0emqqqqqqqj\x0f\r\n\x1b)B");
+    AnsiPrint("After ESC)B, low glyphs: \x0e \x0f\r\n\r\n");
+
+    AnsiPrint("\x1b[2J\x1b[H");
+    AnsiPrint("SGR 11 -> ACS ON (expect box):\r\n");
+    AnsiPrint("\x1b[11mlqqqqqqqk\r\nx       x\r\nmqqqqqqqj\x1b[10m\r\n");
+    AnsiPrint("After SGR 10 (expect letters): lqqqk x mqqqj\r\n\r\n");
+    AnsiPrint("SGR 0;10 -> reset attributes then ACS OFF:\r\n");
+    AnsiPrint("\x1b[31;1;11mlqqqqqqqk\r\nx       x\r\nmqqqqqqqj\x1b[0;10m\r\n");
+    AnsiPrint("After SGR 0;10: lqqqk x mqqqj\r\n\r\nDone ACS tests. Press any key for ESC M test...\r\n");
+    while (Inkey() == 0);
+
+    AnsiPrint("\x1b[2J\x1b[H");
+    AnsiPrint("T18RI ROM - ESC M REVERSE INDEX\r\n");
+    AnsiPrint("\x1b[3;1H\x1b[33mROW3_BEFORE_SCROLL\x1b[0m");
+    AnsiPrint("\x1b[1;1H\x1bM");
+    AnsiPrint("\x1b[37mTOP_SCROLL_OK\x1b[0m");
+    AnsiPrint("\x1b[10;1H\x1b[33mROW10_BEFORE_UP\x1b[0m");
+    AnsiPrint("\x1b[10;1H\x1bM");
+    AnsiPrint("\x1b[37mUP_ROW9_OK\x1b[0m");
+    AnsiPrint("\x1b[20;1H\x1b[37mPASS IF ROW3 MOVED TO ROW4, TOP IS ROW1, UP IS ROW9.\x1b[0m");
+    AnsiPrint("\r\n\r\nPress any key for deferred wrap test...");
+    while (Inkey() == 0);
+
+    AnsiPrint("\x1b[2J\x1b[H");
+    AnsiPrint("T18WRAP ROM - DEFERRED WRAP DEFAULT\r\n");
+    AnsiPrint("\x1b[23;1H\x1b[33mMARKER BELOW MUST BE ROW 24\x1b[0m");
+    AnsiPrint("\x1b[24;1H\x1b[33mROW24_MARKER\x1b[0m");
+    AnsiPrint("\x1b[25;1H");
+    for (i = 0; i < 80; ++i)
+        AnsiPutChar('A');
 
     while (1);
 }
 #else
+// Sends a key typed by the user, echoing it if local echo is on
+void SendKey(unsigned char ucKey, unsigned char ucUseCrLf)
+{
+    if (ucKey == 13) // enter/CR ?
+    {
+        if (ucUseCrLf)
+            TxData(ucConnNumber, (unsigned char*)ucCrLf, 2);
+        else
+            TxByte(ucConnNumber, ucKey);
+    }
+    else if (ucKey == 28) // right?
+        TxData(ucConnNumber, ucCursor_Forward, 3);
+    else if (ucKey == 29) // left?
+        TxData(ucConnNumber, ucCursor_Backward, 3);
+    else if (ucKey == 30) // up?
+        TxData(ucConnNumber, ucCursor_Up, 3);
+    else if (ucKey == 31) // down?
+        TxData(ucConnNumber, ucCursor_Down, 3);
+    // HOME and INS give the same codes as CTRL+K and CTRL+R. Send them as
+    // CTRL+K/R only if CTRL is down and HOME/INS isn't: if a key was let go
+    // before we got here, a lost CTRL+K is safer than HOME cutting a line in nano
+    else if ((ucKey == 11)&&((ucMT6 & 0x02)||(!(ucMT8 & 0x02)))) // HOME?
+        TxData(ucConnNumber, (unsigned char*)ucKey_Home, 4);
+    else if ((ucKey == 18)&&((ucMT6 & 0x02)||(!(ucMT8 & 0x04)))) // INS?
+        TxData(ucConnNumber, (unsigned char*)ucKey_Insert, 4);
+    else if (ucKey == 127) // DEL?
+        TxData(ucConnNumber, (unsigned char*)ucKey_Delete, 4);
+    else
+        TxByte(ucConnNumber, ucKey);
+
+    if (ucEcho)
+    {
+        if (ucKey != 13)
+            AnsiPutChar(ucKey);
+        else
+            AnsiPrint("\r\n");
+    }
+}
+
+// If the first ucLen bytes of ucKeySeq start with an F-key sequence, returns
+// the key number (1-10) and puts the sequence length in *ucSeqLen, otherwise 0
+unsigned char MatchFnKey(unsigned char ucLen, unsigned char *ucSeqLen)
+{
+    unsigned char i, l;
+
+    for (i = 0; i < 10; ++i)
+    {
+        l = strlen((char*)ucFnKeySeq[i]);
+        if ((l <= ucLen) && (!memcmp(ucKeySeq, ucFnKeySeq[i], l)))
+        {
+            *ucSeqLen = l;
+            return i + 1;
+        }
+    }
+    return 0;
+}
+
 void main(void) {
     char ucTxData = 0; //where our key inputs go
     unsigned char ucRet; //return of functions
@@ -344,8 +434,9 @@ void main(void) {
     unsigned char* ucFnkStr = (unsigned char*)0xF87F;
     unsigned char ucF5Exit = 0;
     unsigned char ucUseCrLf = 0;
-    unsigned char ucLockF2 = 0;
-    unsigned char ucLockF3 = 0;
+    unsigned char ucWrapMode = 1; //1 = deferred wrap, 0 = immediate wrap
+    unsigned char ucFnLock = 0; //a CTRL+F-key command ran: ignore F-keys until all are released
+    unsigned char ucKeyLen, ucSeqLen, ucFnKey, i;
     unsigned char ucOption = 0;
     unsigned char ucDataPosition = 0;
 
@@ -363,8 +454,10 @@ void main(void) {
         // If server do not negotiate, we will echo
         ucEcho = 1;
 
-        // Make sure those won't have any text
+        // F-keys send Linux console sequences (16 bytes per key, zero-padded)
         memset(ucFnkStr, '\0', 160);
+        for (i = 0; i < 10; ++i)
+            strcpy((char*)(ucFnkStr + i * 16), ucFnKeySeq[i]);
         EnableBlink(1);
         AnsiInit();
         AnsiCallBack((unsigned int)SendCursorPosition);
@@ -495,66 +588,53 @@ void main(void) {
                     //UNAPI Breathing just in case adapter need it
                     Breath();
 
-                    //if ((ucMT6 & 0x21) == 1) //F1 and not shift: Start Transfer
-                    //    XYModemGet(ucConnNumber, ucStandardDataTransfer); //no need to lock, function will wait for key input
-
-                    if ((ucMT6 & 0x41) == 1) //F2 and not shift: Change Echo
-                        ucLockF2 = 1; //key pressed, wait until it is released
-                    else if ((ucLockF2) && (ucMT6 & 0x40)) //key released, let's do it
-                    {
-                        ucEcho = !ucEcho;
-                        ucLockF2 = 0;
-                    }
-
-                    if ((ucMT6 & 0x81) == 1) //F3 and not shift: Change Cr / CrLf
-                        ucLockF3 = 1; //key pressed, wait until it is released
-                    else if ((ucLockF3) && (ucMT6 & 0x80)) //key released, let's do it
-                    {
-                        ucUseCrLf = !ucUseCrLf;
-                        ucLockF3 = 0;
-                    }
-
-                    if ((!(ucMT7 & 0x2)) && ((ucMT6 & 0x1))) //F5 and not shift: Exit
-                    {
-                        //no need to lock, exit immediatelly
-                        ucF5Exit = 1;
-                        break;
-                    }
+                    // Unlock CTRL+F-key commands once F1-F5 are all released
+                    if ((ucFnLock)&&((ucMT6&0xE0)==0xE0)&&((ucMT7&0x03)==0x03))
+                        ucFnLock = 0;
 
                     ucTxData = Inkey();
                     // A key has been hit?
-                    if (ucTxData)
+                    if (ucTxData == 0x1b)
                     {
-                        if (ucTxData == 13) // enter/CR ?
+                        // The BIOS puts an F-key's whole sequence (FNKSTR) in the key
+                        // buffer in one go, so if this ESC came from an F-key the rest is there
+                        ucKeySeq[0] = ucTxData;
+                        ucKeyLen = 1;
+                        while ((ucKeyLen < sizeof(ucKeySeq))&&(ucTxData = Inkey()))
+                            ucKeySeq[ucKeyLen++] = ucTxData;
+                        ucFnKey = MatchFnKey(ucKeyLen, &ucSeqLen);
+                        if (!ucFnKey)
+                            ucSeqLen = 0;
+                        else if (ucMT6 & 0x02) //F-key without CTRL: send its sequence, no echo
+                            TxData(ucConnNumber, ucKeySeq, ucSeqLen);
+                        else if (!ucFnLock) //CTRL+F-key: TELNET's own commands
                         {
-                            if (ucUseCrLf)
-                                // Send CR and LF as well
-                                TxData(ucConnNumber, ucCrLf, 2);
-                            else //just send cr
-                                TxByte(ucConnNumber, ucTxData);
+                            ucFnLock = 1;
+                            if (ucFnKey == 2) //CTRL+F2: Change Echo
+                                ucEcho = !ucEcho;
+                            else if (ucFnKey == 3) //CTRL+F3: Change Cr / CrLf
+                                ucUseCrLf = !ucUseCrLf;
+                            else if (ucFnKey == 4) //CTRL+F4: Toggle deferred/immediate wrap
+                            {
+                                ucWrapMode = !ucWrapMode;
+                                AnsiSetWrapMode(ucWrapMode);
+                            }
+                            else if (ucFnKey == 5) //CTRL+F5: Exit
+                            {
+                                ucF5Exit = 1;
+                                break;
+                            }
+                            else if (ucFnKey == 6) //CTRL+SHIFT+F1: F11
+                                TxData(ucConnNumber, (unsigned char*)ucKey_F11, 5);
+                            else if (ucFnKey == 7) //CTRL+SHIFT+F2: F12
+                                TxData(ucConnNumber, (unsigned char*)ucKey_F12, 5);
                         }
-                        else if (ucTxData == 28) // right?
-                            TxData(ucConnNumber, ucCursor_Forward, 3);
-                        else if (ucTxData == 29) // left?
-                            TxData(ucConnNumber, ucCursor_Backward, 3);
-                        else if (ucTxData == 30) // up?
-                            TxData(ucConnNumber, ucCursor_Up, 3);
-                        else if (ucTxData == 31) // down?
-                            TxData(ucConnNumber, ucCursor_Down, 3);
-                        else
-                            // Send the byte directly
-                            TxByte(ucConnNumber, ucTxData);
-
-                        // If we are echoing our own keys
-                        if (ucEcho)
-                        {
-                            if (ucTxData != 13)
-                                AnsiPutChar(ucTxData);
-                            else
-                                AnsiPrint("\r\n");
-
-                        }
+                        // Not an F-key sequence (or keys typed after one): send as typed
+                        for (i = ucSeqLen; i < ucKeyLen; ++i)
+                            SendKey(ucKeySeq[i], ucUseCrLf);
                     }
+                    else if (ucTxData)
+                        SendKey(ucTxData, ucUseCrLf);
 
                     // Is there DATA?
                     uiGetSize = RcvMemorySize;
@@ -584,7 +664,7 @@ void main(void) {
                 } while (1);
 
 
-                if (ucF5Exit) //F5 pressed?
+                if (ucF5Exit) //CTRL+F5 pressed?
                     AnsiPrint("Closing connection...\r\n"); //Yes, so we are closing
                 else
                     AnsiPrint("Connection closed on the other end...\r\n"); //No, so we will try to close after the other end closed

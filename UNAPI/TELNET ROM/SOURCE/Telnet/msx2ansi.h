@@ -39,6 +39,16 @@ void EnableBlink(unsigned char ucEnable) __z88dk_fastcall;
 void AnsiSetBlink(unsigned char ucEnable) __z88dk_fastcall;
 
 /*
+ * AnsiSetWrapMode - parameter in L: 0 = immediate wrap, nonzero = deferred wrap
+ *
+ * Call this after AnsiInit. Deferred wrap is the default: a character printed
+ * in the last column leaves the cursor there, and the next printable character
+ * wraps first. Immediate wrap restores the older behavior of wrapping as soon
+ * as column 80 is reached.
+ */
+void AnsiSetWrapMode(unsigned char ucMode) __z88dk_fastcall;
+
+/*
  * AnsiFinish needs no parameters
  *
  * Will restore MSX to Screen 0 and restore original palette
