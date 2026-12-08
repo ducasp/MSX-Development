@@ -7,7 +7,7 @@ Area                                    Addr        Size        Decimal Bytes (A
 
       Value  Global                              Global Defined In Module
       -----  --------------------------------   ------------------------
-     00000000  .__.ABS.                           _modulong
+     00000000  .__.ABS.                           
      00000000  l__CABS                         
      00000000  l__DABS                         
      00000000  l__HEADER                       
@@ -23,17 +23,17 @@ Area                                    Addr        Size        Decimal Bytes (A
      0000000F  l__GSINIT                       
      00000078  l__HEADER0                      
      000000B6  l__DATA                         
-     00000148  l__HOME                         
+     00000124  l__HOME                         
      00000180  s__CODE                         
-     0000242E  l__CODE                         
-     000025AE  s__DATA                         
-     00002664  s__GSINIT                       
-     00002673  s__GSFINAL                      
-     00002674  s__HEAP                         
-     00002674  s__HOME                         
-     00002674  s__INITIALIZED                  
-     000027BC  s__INITIALIZER                  
-     000027BC  s__OVERLAY                      
+     00002646  l__CODE                         
+     000027C6  s__DATA                         
+     0000287C  s__GSINIT                       
+     0000288B  s__GSFINAL                      
+     0000288C  s__HEAP                         
+     0000288C  s__HOME                         
+     0000288C  s__INITIALIZED                  
+     000029B0  s__INITIALIZER                  
+     000029B0  s__OVERLAY                      
      00008000  _ucFingerprintBuffer               UnapiHelper
      00008040  _ucTransferBuffer                  UnapiHelper
      00009000  _ucUnsafeDataTXBuffer              UnapiHelper
@@ -48,105 +48,105 @@ Hexadecimal  [32-Bits]
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-_CODE                               00000180    0000242E =        9262. bytes (REL,CON)
+_CODE                               00000180    00002646 =        9798. bytes (REL,CON)
 
       Value  Global                              Global Defined In Module
       -----  --------------------------------   ------------------------
      00000180  _main                              chkssh
-     000002F1  _ucHelpText                        chkssh
-     0000047F  _InitializeSSH                     UnapiHelper
-     000005CD  _MyRead                            UnapiHelper
-     00000634  _GenerateKey                       UnapiHelper
-     00000706  _ImportKey                         UnapiHelper
-     000008A1  _ExportKey                         UnapiHelper
-     000009F5  _GetCapabilities                   UnapiHelper
-     00001133  _DosCall                           DosCall
-     00001133  _DosCall_start                     DosCall
-     0000116A  _DosCall_end                       DosCall
-     0000116A  _UnapiGetCount                     unapigetcount
-     0000116A  _UnapiGetCount_start               unapigetcount
-     000011D4  _FCBs                              
-     000011D4  _UnapiGetCount_end                 unapigetcount
-     000011DE  _GetOSVersion                      
-     0000120A  __os_ver                           
-     0000120B  __mx_ver                           
-     0000120C  __buf8_fcbs                        
-     0000133C  __io_errno                         
-     000013C5  __setupfcb                         
-     00001414  _get_fd                            
-     00001426  _Open                              
-     00001441  _OpenAttrib                        
-     0000145D  _iopen                             
-     00001525  _Close                             
-     00001535  _iclose                            
-     0000156A  _Ensure                            
-     00001599  _Create                            
-     000015AE  _CreateAttrib                      
-     000015CB  _Read                              
-     000015E7  _iread                             
-     0000162B  _Write                             
-     00001647  _iwrite                            
-     0000167B  _Lseek                             
-     00001715  _Ltell                             
-     00001732  _iltell                            
-     00001775  _GetCWD                            
-     00001792  _igetcwd                           
-     000017CF  _Remove                            
-     000017E6  _iremove                           
-     00001810  _Rename                            
-     0000182D  _irename                           
-     0000186C  _ChangeDir                         
-     00001883  _ichdir                            
-     00001897  _MakeDir                           
-     000018AE  _imkdir                            
-     000018CA  _RemoveDir                         
-     000018E1  _irmdir                            
-     000018F9  _FindFirst                         
+     000002EB  _ucHelpText                        chkssh
+     00000479  _InitializeSSH                     UnapiHelper
+     00000627  _MyRead                            UnapiHelper
+     0000068D  _GenerateKey                       UnapiHelper
+     0000075F  _ImportKey                         UnapiHelper
+     00000A59  _ExportKey                         UnapiHelper
+     00000C33  _GetCapabilities                   UnapiHelper
+     0000134A  __uitoa                            _itoa
+     0000140D  __itoa                             _itoa
+     0000145C  __ultoa                            _ltoa
+     00001524  __ltoa                             _ltoa
+     0000158C  __divuint                          
+     00001594  __divuchar                         
+     0000159B  __divu8                            
+     0000159E  __divu16                           
+     000015CD  _DosCall                           DosCall
+     000015CD  _DosCall_start                     DosCall
+     00001604  _DosCall_end                       DosCall
+     00001604  _UnapiGetCount                     unapigetcount
+     00001604  _UnapiGetCount_start               unapigetcount
+     0000166E  _FCBs                              
+     0000166E  _UnapiGetCount_end                 unapigetcount
+     00001678  _GetOSVersion                      
+     000016A4  __os_ver                           
+     000016A5  __mx_ver                           
+     000016A6  __buf8_fcbs                        
+     000017D6  __io_errno                         
+     0000185F  __setupfcb                         
+     000018AE  _get_fd                            
+     000018C0  _Open                              
+     000018DB  _OpenAttrib                        
+     000018F7  _iopen                             
+     000019BF  _Close                             
+     000019CF  _iclose                            
+     00001A04  _Ensure                            
+     00001A33  _Create                            
+     00001A48  _CreateAttrib                      
+     00001A65  _Read                              
+     00001A81  _iread                             
+     00001AC5  _Write                             
+     00001AE1  _iwrite                            
+     00001B15  _Lseek                             
+     00001BAF  _Ltell                             
+     00001BCC  _iltell                            
+     00001C0F  _GetCWD                            
+     00001C2C  _igetcwd                           
+     00001C69  _Remove                            
+     00001C80  _iremove                           
+     00001CAA  _Rename                            
 ASxxxx Linker V03.00 + NoICE + sdld,  page 3.
 Hexadecimal  [32-Bits]
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-_CODE                               00000180    0000242E =        9262. bytes (REL,CON)
+_CODE                               00000180    00002646 =        9798. bytes (REL,CON)
 
       Value  Global                              Global Defined In Module
       -----  --------------------------------   ------------------------
-     00001939  lb_ff1c                            
-     0000196D  lb_ff2c                            
-     00001988  _FindNext                          
-     000019B6  _SetDisk                           
-     000019CA  _GetDisk                           
-     000019D7  _DiskLoad                          
-     00001A7E  _UnapiRead                         UnapiRead
-     00001A7E  _UnapiRead_start                   UnapiRead
-     00001ACE  _UnapiCall                         UnapiCall
-     00001ACE  _UnapiCall_start                   UnapiCall
-     00001ACE  _UnapiRead_end                     UnapiRead
-     00001B15  _UnapiCall_end                     UnapiCall
-     00001B15  _puts                              puts
-     00001B3B  _UnapiBuildCodeBlock               unapibuildcodeblock
-     00001B3B  _UnapiBuildCodeBlock_start         unapibuildcodeblock
-     00001D47  _UnapiBuildCodeBlock_end           unapibuildcodeblock
-     00001D47  _printf                            printf
-     00001D5F  _sprintf                           printf
-     00002197  _strcmp                            _strcmp
-     000021D4  _UnapiGetRamHelper                 UnapiGetRamHelper
-     000021D4  _UnapiGetRamHelper_start           UnapiGetRamHelper
-     00002265  _AsmCall                           AsmCall
-     00002265  _UnapiGetRamHelper_end             UnapiGetRamHelper
-     00002308  _putchar                           
-     00002308  _putchar_rr_s                      
-     0000230D  _putchar_rr_dbs                    
-     00002312  __uitoa                            _itoa
-     000023D7  __itoa                             _itoa
-     00002426  __ultoa                            _ltoa
-     000024EE  __ltoa                             _ltoa
-     00002556  __moduchar                         
-     00002562  __moduint                          
-     0000256D  __divuint                          
-     00002575  __divuchar                         
-     0000257C  __divu8                            
-     0000257F  __divu16                           
+     00001CC7  _irename                           
+     00001D06  _ChangeDir                         
+     00001D1D  _ichdir                            
+     00001D31  _MakeDir                           
+     00001D48  _imkdir                            
+     00001D64  _RemoveDir                         
+     00001D7B  _irmdir                            
+     00001D93  _FindFirst                         
+     00001DD3  lb_ff1c                            
+     00001E07  lb_ff2c                            
+     00001E22  _FindNext                          
+     00001E50  _SetDisk                           
+     00001E64  _GetDisk                           
+     00001E71  _DiskLoad                          
+     00001F18  _UnapiRead                         UnapiRead
+     00001F18  _UnapiRead_start                   UnapiRead
+     00001F68  _UnapiCall                         UnapiCall
+     00001F68  _UnapiCall_start                   UnapiCall
+     00001F68  _UnapiRead_end                     UnapiRead
+     00001FAF  _UnapiCall_end                     UnapiCall
+     00001FAF  _puts                              puts
+     00001FD4  _UnapiBuildCodeBlock               unapibuildcodeblock
+     00001FD4  _UnapiBuildCodeBlock_start         unapibuildcodeblock
+     000021E0  _UnapiBuildCodeBlock_end           unapibuildcodeblock
+     000021E0  _printf                            printf
+     000021F8  _sprintf                           printf
+     00002630  _strcmp                            _strcmp
+     00002671  _UnapiGetRamHelper                 UnapiGetRamHelper
+     00002671  _UnapiGetRamHelper_start           UnapiGetRamHelper
+     00002702  _AsmCall                           AsmCall
+     00002702  _UnapiGetRamHelper_end             UnapiGetRamHelper
+     000027A5  __moduchar                         
+     000027B1  __moduint                          
+     000027BC  _putchar                           
+     000027BC  _putchar_rr_s                      
+     000027C1  _putchar_rr_dbs                    
 
 ASxxxx Linker V03.00 + NoICE + sdld,  page 4.
 Hexadecimal  [32-Bits]
@@ -162,21 +162,21 @@ Hexadecimal  [32-Bits]
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-_DATA                               000025AE    000000B6 =         182. bytes (REL,CON)
+_DATA                               000027C6    000000B6 =         182. bytes (REL,CON)
 
       Value  Global                              Global Defined In Module
       -----  --------------------------------   ------------------------
-     000025AE  _heap_top                          
-     000025B0  _helperCodeBlock                   UnapiHelper
-     000025C8  _helperRegs                        UnapiHelper
-     000025D4  _chHelperString                    UnapiHelper
+     000027C6  _heap_top                          
+     000027C8  _helperCodeBlock                   UnapiHelper
+     000027E0  _helperRegs                        UnapiHelper
+     000027EC  _chHelperString                    UnapiHelper
 
 ASxxxx Linker V03.00 + NoICE + sdld,  page 6.
 Hexadecimal  [32-Bits]
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-_GSINIT                             00002664    0000000F =          15. bytes (REL,CON)
+_GSINIT                             0000287C    0000000F =          15. bytes (REL,CON)
 
       Value  Global                              Global Defined In Module
       -----  --------------------------------   ------------------------
@@ -185,7 +185,7 @@ Hexadecimal  [32-Bits]
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-_GSFINAL                            00002673    00000001 =           1. bytes (REL,CON)
+_GSFINAL                            0000288B    00000001 =           1. bytes (REL,CON)
 
       Value  Global                              Global Defined In Module
       -----  --------------------------------   ------------------------
@@ -194,62 +194,58 @@ Hexadecimal  [32-Bits]
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-_HEAP                               00002674    00000000 =           0. bytes (REL,CON)
+_HEAP                               0000288C    00000000 =           0. bytes (REL,CON)
 
       Value  Global                              Global Defined In Module
       -----  --------------------------------   ------------------------
-     00002674  _HEAP_start                        
+     0000288C  _HEAP_start                        
 
 ASxxxx Linker V03.00 + NoICE + sdld,  page 9.
 Hexadecimal  [32-Bits]
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-_HOME                               00002674    00000148 =         328. bytes (REL,CON)
+_HOME                               0000288C    00000124 =         292. bytes (REL,CON)
 
       Value  Global                              Global Defined In Module
       -----  --------------------------------   ------------------------
-     00002674  __divulong                         _divulong
-     00002706  __modulong                         _modulong
+     0000288C  __modulong                         _modulong
+     0000293F  __divulong                         _divulong
 
 ASxxxx Linker V03.00 + NoICE + sdld,  page 10.
 
 Files Linked                              [ module(s) ]
 
-c:\fusion-c\fusion-c\include\crt0_msxdos_advanced.rel
+C:\fusion-c\fusion-c\include\crt0_msxdos_advanced.rel
                                           [  ]
-obj\Release\src\chkssh.rel                [ chkssh ]
-obj\Release\src\UnapiHelper.rel           [ UnapiHelper ]
+C:\Users\Duca\AppData\Local\Temp\opencode\chkssh-410\obj\chkssh.rel
+                                          [ chkssh ]
+C:\Users\Duca\AppData\Local\Temp\opencode\chkssh-410\obj\UnapiHelper.rel
+                                          [ UnapiHelper ]
+C:\Users\Duca\AppData\Local\Temp\opencode\chkssh-410\_itoa.rel
+                                          [ _itoa ]
+C:\Users\Duca\AppData\Local\Temp\opencode\chkssh-410\_ltoa.rel
+                                          [ _ltoa ]
 
 
 Libraries Linked                          [ object file ]
 
-c:\fusion-c\fusion-c\lib\asm.lib          [ DosCall ]
-c:\fusion-c\fusion-c\lib\asm.lib          [ UnapiGetCount ]
-c:\fusion-c\fusion-c\lib\fusion.lib       [ io.rel ]
-c:\fusion-c\fusion-c\lib\asm.lib          [ UnapiRead ]
-c:\fusion-c\fusion-c\lib\asm.lib          [ UnapiCall ]
-C:\Program Files\SDCC\bin\..\lib\z80/z80.lib
-                                          [ puts.rel ]
-c:\fusion-c\fusion-c\lib\asm.lib          [ UnapiBuildCodeBlock ]
-c:\fusion-c\fusion-c\lib\fusion.lib       [ printf.rel ]
-C:\Program Files\SDCC\bin\..\lib\z80/z80.lib
-                                          [ _strcmp.rel ]
-c:\fusion-c\fusion-c\lib\asm.lib          [ UnapiGetRamHelper ]
-c:\fusion-c\fusion-c\lib\asm.lib          [ AsmCall ]
-c:\fusion-c\fusion-c\lib\fusion.lib       [ putchar_msxdos.rel ]
-C:\Program Files\SDCC\bin\..\lib\z80/z80.lib
-                                          [ _itoa.rel ]
-C:\Program Files\SDCC\bin\..\lib\z80/z80.lib
-                                          [ _ltoa.rel ]
-C:\Program Files\SDCC\bin\..\lib\z80/z80.lib
-                                          [ _divulong.rel ]
-C:\Program Files\SDCC\bin\..\lib\z80/z80.lib
-                                          [ modunsigned.rel ]
-C:\Program Files\SDCC\bin\..\lib\z80/z80.lib
-                                          [ divunsigned.rel ]
-C:\Program Files\SDCC\bin\..\lib\z80/z80.lib
-                                          [ _modulong.rel ]
+C:\SDCC\4.1.0\bin\..\lib\z80/z80.lib      [ divunsigned.rel ]
+C:\fusion-c\fusion-c\lib\asm.lib          [ DosCall ]
+C:\fusion-c\fusion-c\lib\asm.lib          [ UnapiGetCount ]
+C:\fusion-c\fusion-c\lib\fusion.lib       [ io.rel ]
+C:\fusion-c\fusion-c\lib\asm.lib          [ UnapiRead ]
+C:\fusion-c\fusion-c\lib\asm.lib          [ UnapiCall ]
+C:\SDCC\4.1.0\bin\..\lib\z80/z80.lib      [ _modulong.rel ]
+C:\SDCC\4.1.0\bin\..\lib\z80/z80.lib      [ _divulong.rel ]
+C:\SDCC\4.1.0\bin\..\lib\z80/z80.lib      [ puts.rel ]
+C:\fusion-c\fusion-c\lib\asm.lib          [ UnapiBuildCodeBlock ]
+C:\fusion-c\fusion-c\lib\fusion.lib       [ printf.rel ]
+C:\SDCC\4.1.0\bin\..\lib\z80/z80.lib      [ _strcmp.rel ]
+C:\fusion-c\fusion-c\lib\asm.lib          [ UnapiGetRamHelper ]
+C:\fusion-c\fusion-c\lib\asm.lib          [ AsmCall ]
+C:\SDCC\4.1.0\bin\..\lib\z80/z80.lib      [ modunsigned.rel ]
+C:\fusion-c\fusion-c\lib\fusion.lib       [ putchar_msxdos.rel ]
 
 ASxxxx Linker V03.00 + NoICE + sdld,  page 11.
 

@@ -32,8 +32,8 @@ The following libraries and their headers are included:
   `EnableBlink(1)` before `AnsiInit()`. The ACS charset state uses
   `0xC180`-`0xC183`; `WrapPending`/`WrapMode` use `0xC184`/`0xC185`;
   `AnsiInit` initializes all of them. The regular 16KB build still fits
-  with the current library; the key mapping and wrap toggle leave roughly
-  470 bytes free.
+  with the current library; the key profiles, key mapping and wrap toggle
+  leave only about 86 bytes free, so check the map after any further change.
 - The Z80 linker warns when the new-ABI C objects are linked with the
   marker-less `asm.lib`. `make.py` now tolerates only those conflict warnings
   when the IHX is produced; undefined globals and real linker errors still
@@ -47,6 +47,6 @@ The following libraries and their headers are included:
   `make.py` fails instead of silently trimming it.
 - For a UNAPI-free ANSI test ROM, add `-DANSI_TEST` to
   `COMPILER_EXTRA_DIRECTIVES` and rebuild. `telnetrom.c` then uses a test
-  `main` that dumps the v2.00 banner, ruler, space field, colours,
+  `main` that dumps the v2.02 banner, ruler, space field, colours,
   attributes, ASCII map, the G0/G1 ACS box tests, and the SGR 10/11 ACS
   font-selection tests, then loops.

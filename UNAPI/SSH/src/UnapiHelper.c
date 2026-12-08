@@ -46,7 +46,7 @@ unapi_code_block helperCodeBlock, helperCodeBlockTCP;
 Z80_registers helperRegs; //auxiliary structure for asm function calling
 char chHelperString[128];
 
-unsigned char InitializeUNAPIS (unsigned char * ucInteractiveAuth, unsigned char * ucFilter, unsigned char * ucUtf8ToCp437, unsigned char * ucHostKeyVerification, unsigned char * ucPubKeyAuth)
+unsigned char InitializeUNAPIS (unsigned char * ucInteractiveAuth, unsigned char * ucHostKeyVerification, unsigned char * ucPubKeyAuth)
 {
     unsigned char uchRet = 0;
     uint uiSpecVersion;
@@ -172,18 +172,6 @@ unsigned char InitializeUNAPIS (unsigned char * ucInteractiveAuth, unsigned char
                         uchRet = 0;
                     }
                 }
-            }
-            if ((ucCapH&16) == 0)
-            {
-                if (*ucFilter)
-                    print("Non-ANSI escape sequence filtering is not supported by this implementation\r\n");
-                *ucFilter = 0;
-            }
-            if ((ucCapH&128) == 0)
-            {
-                if (*ucUtf8ToCp437)
-                    print("UTF-8 to CP437 translation is not supported by this implementation\r\n");
-                *ucUtf8ToCp437 = 0;
             }
             if (ucCapH&32)
                 *ucHostKeyVerification = 1;
@@ -518,13 +506,5 @@ unsigned char SetTermWindow (unsigned char Rows, unsigned char Columns)
     helperRegs.Bytes.H = Rows;
     helperRegs.Bytes.L = Columns;
     UnapiCall(&helperCodeBlock, SSH_WIN_SIZE, &helperRegs, REGS_MAIN, REGS_MAIN);
-    return helperRegs.Bytes.A;
-}
-
-unsigned char SetPtyModifiers (unsigned char ucConnNumber, unsigned char ucModifiers)
-{
-    helperRegs.Bytes.B = ucConnNumber;
-    helperRegs.UWords.HL = ucModifiers;
-    UnapiCall(&helperCodeBlock, SSH_PTY_MODIFIER, &helperRegs, REGS_MAIN, REGS_MAIN);
     return helperRegs.Bytes.A;
 }

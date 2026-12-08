@@ -2,7 +2,7 @@
 --
 -- telnetrom.c
 --   Simple TELNET client using UNAPI for MSX.
---   Revision 2.00
+--   Revision 2.02
 --
 -- Copyright (c) 2019 - 2026 Oduvaldo Pavan Junior ( ducasp@gmail.com )
 -- All rights reserved.
@@ -286,7 +286,7 @@ void main(void)
     AnsiInit();
 
     AnsiPrint("\x1b[2J\x1b[H");
-    AnsiPrint("\x1b[31m> MSX UNAPI TELNET ROM Client v2.00 <\x1b[0m\r\n");
+    AnsiPrint("\x1b[31m> MSX UNAPI TELNET ROM Client v2.02 <\x1b[0m\r\n");
     AnsiPrint(" (c) 2026 Oduvaldo Pavan Junior - ducasp@gmail.com\r\n\r\n");
 
     AnsiPrint("Ruler:\r\n");
@@ -294,12 +294,12 @@ void main(void)
     AnsiPrint("01234567890123456789012345678901234567890123456789012345678901234567890123456789\r\n\r\n");
 
     AnsiPrint("Banner again:\r\n");
-    AnsiPrint("> MSX UNAPI TELNET ROM Client v2.00 <\r\n");
+    AnsiPrint("> MSX UNAPI TELNET ROM Client v2.02 <\r\n");
     AnsiPrint(" (c) 2026 Oduvaldo Pavan Junior - ducasp@gmail.com\r\n\r\n");
 
     AnsiPrint("Spaces between words:\r\n");
     AnsiPrint("one two three four five six seven eight nine ten\r\n");
-    AnsiPrint("> MSX UNAPI TELNET ROM Client v2.00 <\r\n\r\n");
+    AnsiPrint("> MSX UNAPI TELNET ROM Client v2.02 <\r\n\r\n");
 
     AnsiPrint("Space field: [");
     for (i = 0; i < 78; ++i)
@@ -389,11 +389,28 @@ void SendKey(unsigned char ucKey, unsigned char ucUseCrLf)
     // CTRL+K/R only if CTRL is down and HOME/INS isn't: if a key was let go
     // before we got here, a lost CTRL+K is safer than HOME cutting a line in nano
     else if ((ucKey == 11)&&((ucMT6 & 0x02)||(!(ucMT8 & 0x02)))) // HOME?
-        TxData(ucConnNumber, (unsigned char*)ucKey_Home, 4);
+    {
+        if (ucProfile == PROFILE_ANSI)
+            TxData(ucConnNumber, (unsigned char*)ucKey_HomeAnsi, 3);
+        else if (ucProfile == PROFILE_XTERM)
+            TxData(ucConnNumber, (unsigned char*)ucKey_HomeXterm, 3);
+        else
+            TxData(ucConnNumber, (unsigned char*)ucKey_Home, 4);
+    }
     else if ((ucKey == 18)&&((ucMT6 & 0x02)||(!(ucMT8 & 0x04)))) // INS?
-        TxData(ucConnNumber, (unsigned char*)ucKey_Insert, 4);
+    {
+        if (ucProfile == PROFILE_ANSI)
+            TxData(ucConnNumber, (unsigned char*)ucKey_InsertAnsi, 3);
+        else
+            TxData(ucConnNumber, (unsigned char*)ucKey_Insert, 4);
+    }
     else if (ucKey == 127) // DEL?
-        TxData(ucConnNumber, (unsigned char*)ucKey_Delete, 4);
+    {
+        if (ucProfile == PROFILE_ANSI)
+            TxByte(ucConnNumber, 0x7f);
+        else
+            TxData(ucConnNumber, (unsigned char*)ucKey_Delete, 4);
+    }
     else
         TxByte(ucConnNumber, ucKey);
 
@@ -424,6 +441,43 @@ unsigned char MatchFnKey(unsigned char ucLen, unsigned char *ucSeqLen)
     return 0;
 }
 
+// Switches the terminal profile and starts it with deferred wrap off
+void SetProfile(unsigned char ucNewProfile)
+{
+    ucProfile = ucNewProfile;
+    ucWrapMode = 0;
+    AnsiSetWrapMode(ucWrapMode);
+}
+
+// Sends F1-F5 using the active profile's sequences
+void SendProfileFnKey(unsigned char ucKey)
+{
+    if (ucProfile == PROFILE_CYGWIN)
+    {
+        TxData(ucConnNumber, (unsigned char*)"\x1b[[", 3);
+        TxByte(ucConnNumber, 'A' + ucKey - 1);
+    }
+    else if ((ucProfile == PROFILE_XTERM) && (ucKey <= 4))
+    {
+        TxData(ucConnNumber, (unsigned char*)"\x1bO", 2);
+        TxByte(ucConnNumber, 'P' + ucKey - 1);
+    }
+    else if (ucKey == 5)
+        TxData(ucConnNumber, (unsigned char*)"\x1b[15~", 5);
+    else
+    {
+        TxData(ucConnNumber, (unsigned char*)"\x1b[1", 3);
+        TxByte(ucConnNumber, '0' + ucKey);
+        TxByte(ucConnNumber, '~');
+    }
+}
+
+// Sends the Linux shell setup line for the CYGWIN profile
+void SendCygwinSetup(void)
+{
+    TxData(ucConnNumber, (unsigned char*)ucCygwinSetup, sizeof(ucCygwinSetup) - 1);
+}
+
 void main(void) {
     char ucTxData = 0; //where our key inputs go
     unsigned char ucRet; //return of functions
@@ -434,7 +488,6 @@ void main(void) {
     unsigned char* ucFnkStr = (unsigned char*)0xF87F;
     unsigned char ucF5Exit = 0;
     unsigned char ucUseCrLf = 0;
-    unsigned char ucWrapMode = 1; //1 = deferred wrap, 0 = immediate wrap
     unsigned char ucFnLock = 0; //a CTRL+F-key command ran: ignore F-keys until all are released
     unsigned char ucKeyLen, ucSeqLen, ucFnKey, i;
     unsigned char ucOption = 0;
@@ -461,6 +514,8 @@ void main(void) {
         EnableBlink(1);
         AnsiInit();
         AnsiCallBack((unsigned int)SendCursorPosition);
+        // BBS ANSI is the default for TELNET
+        SetProfile(PROFILE_ANSI);
         if (!InitializeTCPIP())
         {
             AnsiPrint("Failure initializing UNAPI implementation!");
@@ -605,8 +660,13 @@ void main(void) {
                         ucFnKey = MatchFnKey(ucKeyLen, &ucSeqLen);
                         if (!ucFnKey)
                             ucSeqLen = 0;
-                        else if (ucMT6 & 0x02) //F-key without CTRL: send its sequence, no echo
-                            TxData(ucConnNumber, ucKeySeq, ucSeqLen);
+                        else if (ucMT6 & 0x02) //F-key without CTRL
+                        {
+                            if (ucFnKey <= 5)
+                                SendProfileFnKey(ucFnKey);
+                            else
+                                TxData(ucConnNumber, ucKeySeq, ucSeqLen);
+                        }
                         else if (!ucFnLock) //CTRL+F-key: TELNET's own commands
                         {
                             ucFnLock = 1;
@@ -628,6 +688,17 @@ void main(void) {
                                 TxData(ucConnNumber, (unsigned char*)ucKey_F11, 5);
                             else if (ucFnKey == 7) //CTRL+SHIFT+F2: F12
                                 TxData(ucConnNumber, (unsigned char*)ucKey_F12, 5);
+                            else if (ucFnKey == 8) //CTRL+SHIFT+F3: BBS ANSI
+                                SetProfile(PROFILE_ANSI);
+                            else if (ucFnKey == 9) //CTRL+SHIFT+F4: BBS XTERM
+                                SetProfile(PROFILE_XTERM);
+                            else if (ucFnKey == 10) //CTRL+SHIFT+F5: CYGWIN / setup
+                            {
+                                if (ucProfile == PROFILE_CYGWIN)
+                                    SendCygwinSetup();
+                                else
+                                    SetProfile(PROFILE_CYGWIN);
+                            }
                         }
                         // Not an F-key sequence (or keys typed after one): send as typed
                         for (i = ucSeqLen; i < ucKeyLen; ++i)

@@ -24,16 +24,16 @@ Area                                    Addr        Size        Decimal Bytes (A
      00000078  l__HEADER0                      
      00000180  s__CODE                         
      00000283  l__HOME                         
-     000002BD  l__DATA                         
-     000077D0  l__CODE                         
-     00007950  s__DATA                         
-     00007C0D  s__GSINIT                       
-     00007C1C  s__GSFINAL                      
-     00007C1D  s__HEAP                         
-     00007C1D  s__HOME                         
-     00007C1D  s__INITIALIZED                  
-     00007EA0  s__INITIALIZER                  
-     00007EA0  s__OVERLAY                      
+     000002BF  l__DATA                         
+     000076F0  l__CODE                         
+     00007870  s__DATA                         
+     00007B2F  s__GSINIT                       
+     00007B3E  s__GSFINAL                      
+     00007B3F  s__HEAP                         
+     00007B3F  s__HOME                         
+     00007B3F  s__INITIALIZED                  
+     00007DC2  s__INITIALIZER                  
+     00007DC2  s__OVERLAY                      
      00008000  _ucRcvDataMemory                   ssh
      00008500  _RcvPkt                            XYMODEM
      00009000  _ucUnsafeDataTXBuffer              XYMODEM
@@ -54,7 +54,7 @@ Hexadecimal  [32-Bits]
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-_CODE                               00000180    000077D0 =       30672. bytes (REL,CON)
+_CODE                               00000180    000076F0 =       30448. bytes (REL,CON)
 
       Value  Global                              Global Defined In Module
       -----  --------------------------------   ------------------------
@@ -69,167 +69,182 @@ _CODE                               00000180    000077D0 =       30672. bytes (R
      000002CE  _SendCursorPosition                ssh
      0000032B  _ucCrLf                            ssh
      0000032E  _ucUsage                           ssh
-     0000054F  _ucSWInfo                          ssh
-     000005AA  _ucSWInfoANSI                      ssh
-     0000060C  _ucCursor_Up                       ssh
-     00000610  _ucCursor_Down                     ssh
-     00000614  _ucCursor_Forward                  ssh
-     00000618  _ucCursor_Backward                 ssh
-     0000061C  _ucKey_Home                        ssh
-     00000621  _ucKey_Insert                      ssh
-     00000626  _ucKey_Delete                      ssh
-     0000062B  _ucKey_F11                         ssh
-     00000631  _ucKey_F12                         ssh
-     00000637  _ucFnKeySeq                        ssh
-     00000673  _ucCP437Font                       ssh
-     00000E7C  _SendKey                           ssh
-     00000FCF  _MatchFnKey                        ssh
-     0000102A  _IsValidInput                      ssh
-     0000127B  _main                              ssh
-     00001D1A  _InitializeUNAPIS                  UnapiHelper
-     000021D4  _RXData                            UnapiHelper
-     00002244  _IsConnected                       UnapiHelper
-     000022C2  _ConnState                         UnapiHelper
-     0000230E  _TxByte                            UnapiHelper
-     00002325  _TxData                            UnapiHelper
-     0000236D  _Respond                           UnapiHelper
-     000023B1  _TxUnsafeData                      UnapiHelper
-     00002424  _CloseConnection                   UnapiHelper
-     00002452  _Breath                            UnapiHelper
-     0000246D  _ResolveDNS                        UnapiHelper
-     000027B7  _GetChallenge                      UnapiHelper
-     00002829  _OpenSingleConnection              UnapiHelper
-     00002CC3  _SetTermType                       UnapiHelper
-     00002CF6  _SetTermWindow                     UnapiHelper
-     00002D30  _SetPtyModifiers                   UnapiHelper
-     00002D67  _ultostr                           XYMODEM
-     00002F19  _GetPacket                         XYMODEM
-     00003278  _XYModemPacketReceive              XYMODEM
-     00003835  _CancelTransfer                    XYMODEM
-     000038A8  _XYModemGet                        XYMODEM
-     00003DEA  __uitoa                            _itoa
+     000004D1  _ucSWInfo                          ssh
+     0000052C  _ucSWInfoANSI                      ssh
+     0000058E  _ucCursor_Up                       ssh
+     00000592  _ucCursor_Down                     ssh
+     00000596  _ucCursor_Forward                  ssh
+     0000059A  _ucCursor_Backward                 ssh
+     0000059E  _ucKey_Home                        ssh
+     000005A3  _ucKey_Insert                      ssh
+     000005A8  _ucKey_Delete                      ssh
+     000005AD  _ucKey_HomeAnsi                    ssh
+     000005B1  _ucKey_HomeXterm                   ssh
+     000005B5  _ucKey_InsertAnsi                  ssh
+     000005B9  _ucKey_F11                         ssh
+     000005BF  _ucKey_F12                         ssh
+     000005C5  _ucCygwinSetup                     ssh
+     000005FC  _ucFnKeySeq                        ssh
+     00000638  _ucCP437Font                       ssh
+     00000E41  _SendKey                           ssh
+     00000FFD  _MatchFnKey                        ssh
+     00001058  _SetProfile                        ssh
+     00001077  _SendProfileFnKey                  ssh
+     00001139  _SendCygwinSetup                   ssh
+     0000114D  _IsValidInput                      ssh
+     00001351  _main                              ssh
+     00001D38  _InitializeUNAPIS                  UnapiHelper
+     0000212B  _RXData                            UnapiHelper
+     0000219B  _IsConnected                       UnapiHelper
+     00002219  _ConnState                         UnapiHelper
+     00002265  _TxByte                            UnapiHelper
+     0000227C  _TxData                            UnapiHelper
+     000022C4  _Respond                           UnapiHelper
+     00002308  _TxUnsafeData                      UnapiHelper
+     0000237B  _CloseConnection                   UnapiHelper
+     000023A9  _Breath                            UnapiHelper
+     000023C4  _ResolveDNS                        UnapiHelper
+     0000270E  _GetChallenge                      UnapiHelper
+     00002780  _OpenSingleConnection              UnapiHelper
+     00002C1A  _SetTermType                       UnapiHelper
+     00002C4D  _SetTermWindow                     UnapiHelper
 ASxxxx Linker V03.00 + NoICE + sdld,  page 3.
 Hexadecimal  [32-Bits]
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-_CODE                               00000180    000077D0 =       30672. bytes (REL,CON)
+_CODE                               00000180    000076F0 =       30448. bytes (REL,CON)
 
       Value  Global                              Global Defined In Module
       -----  --------------------------------   ------------------------
-     00003EAD  __itoa                             _itoa
-     00003EFC  __ultoa                            _ltoa
-     00003FC4  __ltoa                             _ltoa
-     0000402C  __divuint                          
-     00004034  __divuchar                         
-     0000403B  __divu8                            
-     0000403E  __divu16                           
-     0000406D  _UnapiGetCount                     unapigetcount
-     0000406D  _UnapiGetCount_start               unapigetcount
-     000040D7  _AnsiInit                          
-     000040D7  _UnapiGetCount_end                 unapigetcount
-     000040FD  _AnsiSetBlink                      
-     000040FD  _EnableBlink                       
-     00004102  _AnsiSetWrapMode                   
-     0000410C  _AnsiFinish                        
-     00004118  _AnsiStartBuffer                   
-     00004125  _AnsiEndBuffer                     
-     00004141  _AnsiCallBack                      
-     00004153  _AnsiGetCursorPosition             
-     0000415E  _AnsiPutChar                       
-     00004315  _AnsiPrint                         
-     000062DE  _atoi                              atoi
-     0000637A  _atol                              atol
-     00006469  _strstr                            _strstr
-     00006502  _FCBs                              
-     0000650C  _GetOSVersion                      
-     00006538  __os_ver                           
-     00006539  __mx_ver                           
-     0000653A  __buf8_fcbs                        
-     0000666A  __io_errno                         
-     000066F3  __setupfcb                         
-     00006742  _get_fd                            
-     00006754  _Open                              
-     0000676F  _OpenAttrib                        
-     0000678B  _iopen                             
-     00006853  _Close                             
-     00006863  _iclose                            
-     00006898  _Ensure                            
-     000068C7  _Create                            
-     000068DC  _CreateAttrib                      
-     000068F9  _Read                              
-     00006915  _iread                             
-     00006959  _Write                             
-     00006975  _iwrite                            
-     000069A9  _Lseek                             
-     00006A43  _Ltell                             
-     00006A60  _iltell                            
-     00006AA3  _GetCWD                            
-     00006AC0  _igetcwd                           
-     00006AFD  _Remove                            
-     00006B14  _iremove                           
+     00002C87  _ultostr                           XYMODEM
+     00002E39  _GetPacket                         XYMODEM
+     00003198  _XYModemPacketReceive              XYMODEM
+     00003755  _CancelTransfer                    XYMODEM
+     000037C8  _XYModemGet                        XYMODEM
+     00003D0A  __uitoa                            _itoa
+     00003DCD  __itoa                             _itoa
+     00003E1C  __ultoa                            _ltoa
+     00003EE4  __ltoa                             _ltoa
+     00003F4C  __divuint                          
+     00003F54  __divuchar                         
+     00003F5B  __divu8                            
+     00003F5E  __divu16                           
+     00003F8D  _UnapiGetCount                     unapigetcount
+     00003F8D  _UnapiGetCount_start               unapigetcount
+     00003FF7  _AnsiInit                          
+     00003FF7  _UnapiGetCount_end                 unapigetcount
+     0000401D  _AnsiSetBlink                      
+     0000401D  _EnableBlink                       
+     00004022  _AnsiSetWrapMode                   
+     0000402C  _AnsiFinish                        
+     00004038  _AnsiStartBuffer                   
+     00004045  _AnsiEndBuffer                     
+     00004061  _AnsiCallBack                      
+     00004073  _AnsiGetCursorPosition             
+     0000407E  _AnsiPutChar                       
+     00004235  _AnsiPrint                         
+     000061FE  _atoi                              atoi
+     0000629A  _atol                              atol
+     00006389  _strstr                            _strstr
+     00006422  _FCBs                              
+     0000642C  _GetOSVersion                      
+     00006458  __os_ver                           
+     00006459  __mx_ver                           
+     0000645A  __buf8_fcbs                        
+     0000658A  __io_errno                         
+     00006613  __setupfcb                         
+     00006662  _get_fd                            
+     00006674  _Open                              
+     0000668F  _OpenAttrib                        
+     000066AB  _iopen                             
+     00006773  _Close                             
+     00006783  _iclose                            
+     000067B8  _Ensure                            
+     000067E7  _Create                            
+     000067FC  _CreateAttrib                      
+     00006819  _Read                              
+     00006835  _iread                             
+     00006879  _Write                             
+     00006895  _iwrite                            
+     000068C9  _Lseek                             
 ASxxxx Linker V03.00 + NoICE + sdld,  page 4.
 Hexadecimal  [32-Bits]
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-_CODE                               00000180    000077D0 =       30672. bytes (REL,CON)
+_CODE                               00000180    000076F0 =       30448. bytes (REL,CON)
 
       Value  Global                              Global Defined In Module
       -----  --------------------------------   ------------------------
-     00006B3E  _Rename                            
-     00006B5B  _irename                           
-     00006B9A  _ChangeDir                         
-     00006BB1  _ichdir                            
-     00006BC5  _MakeDir                           
-     00006BDC  _imkdir                            
-     00006BF8  _RemoveDir                         
-     00006C0F  _irmdir                            
-     00006C27  _FindFirst                         
-     00006C67  lb_ff1c                            
-     00006C9B  lb_ff2c                            
-     00006CB6  _FindNext                          
-     00006CE4  _SetDisk                           
-     00006CF8  _GetDisk                           
-     00006D05  _DiskLoad                          
-     00006DAC  _ReadMSXtype                       readmsxtype
-     00006DFF  _IntDos                            
-     00006E8E  __REGs                             
-     00006E92  _IntBios                           
-     00006E9A  _UnapiRead                         UnapiRead
-     00006E9A  _UnapiRead_start                   UnapiRead
-     00006EEA  _UnapiCall                         UnapiCall
-     00006EEA  _UnapiCall_start                   UnapiCall
-     00006EEA  _UnapiRead_end                     UnapiRead
-     00006F31  _UnapiCall_end                     UnapiCall
-     00006F31  _memcmp                            _memcmp
-     00006F92  _Width                             width
-     00006FE7  _Inkey                             
-     0000700D  _printf                            printf
-     00007025  _sprintf                           printf
-     0000745D  _InputString                       
-     000074D6  _InputChar                         
-     000074EC  _putchar                           
-     000074EC  _putchar_rr_s                      
-     000074F1  _putchar_rr_dbs                    
-     000074F6  _UnapiBuildCodeBlock               unapibuildcodeblock
-     000074F6  _UnapiBuildCodeBlock_start         unapibuildcodeblock
-     00007702  _GetVramSize                       
-     00007702  _UnapiBuildCodeBlock_end           unapibuildcodeblock
-     00007716  _CopyRamToVram                     
-     00007749  _CopyVramToRam                     
-     000077BC  _strlen                            
-     000077CB  _UnapiGetRamHelper                 UnapiGetRamHelper
-     000077CB  _UnapiGetRamHelper_start           UnapiGetRamHelper
-     0000785C  _AsmCall                           AsmCall
-     0000785C  _UnapiGetRamHelper_end             UnapiGetRamHelper
-     000078FF  __moduchar                         
-     0000790B  __moduint                          
-     00007916  _Screen                            
-     00007936  __mulint                           
-     0000793C  __mul16                            
-
+     00006963  _Ltell                             
+     00006980  _iltell                            
+     000069C3  _GetCWD                            
+     000069E0  _igetcwd                           
+     00006A1D  _Remove                            
+     00006A34  _iremove                           
+     00006A5E  _Rename                            
+     00006A7B  _irename                           
+     00006ABA  _ChangeDir                         
+     00006AD1  _ichdir                            
+     00006AE5  _MakeDir                           
+     00006AFC  _imkdir                            
+     00006B18  _RemoveDir                         
+     00006B2F  _irmdir                            
+     00006B47  _FindFirst                         
+     00006B87  lb_ff1c                            
+     00006BBB  lb_ff2c                            
+     00006BD6  _FindNext                          
+     00006C04  _SetDisk                           
+     00006C18  _GetDisk                           
+     00006C25  _DiskLoad                          
+     00006CCC  _ReadMSXtype                       readmsxtype
+     00006D1F  _IntDos                            
+     00006DAE  __REGs                             
+     00006DB2  _IntBios                           
+     00006DBA  _UnapiRead                         UnapiRead
+     00006DBA  _UnapiRead_start                   UnapiRead
+     00006E0A  _UnapiCall                         UnapiCall
+     00006E0A  _UnapiCall_start                   UnapiCall
+     00006E0A  _UnapiRead_end                     UnapiRead
+     00006E51  _UnapiCall_end                     UnapiCall
+     00006E51  _memcmp                            _memcmp
+     00006EB2  _Width                             width
+     00006F07  _Inkey                             
+     00006F2D  _printf                            printf
+     00006F45  _sprintf                           printf
+     0000737D  _InputString                       
+     000073F6  _InputChar                         
+     0000740C  _putchar                           
+     0000740C  _putchar_rr_s                      
+     00007411  _putchar_rr_dbs                    
+     00007416  _UnapiBuildCodeBlock               unapibuildcodeblock
+     00007416  _UnapiBuildCodeBlock_start         unapibuildcodeblock
+     00007622  _GetVramSize                       
+     00007622  _UnapiBuildCodeBlock_end           unapibuildcodeblock
+     00007636  _CopyRamToVram                     
+     00007669  _CopyVramToRam                     
+     000076DC  _strlen                            
+     000076EB  _UnapiGetRamHelper                 UnapiGetRamHelper
+     000076EB  _UnapiGetRamHelper_start           UnapiGetRamHelper
+     0000777C  _AsmCall                           AsmCall
 ASxxxx Linker V03.00 + NoICE + sdld,  page 5.
+Hexadecimal  [32-Bits]
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+_CODE                               00000180    000076F0 =       30448. bytes (REL,CON)
+
+      Value  Global                              Global Defined In Module
+      -----  --------------------------------   ------------------------
+     0000777C  _UnapiGetRamHelper_end             UnapiGetRamHelper
+     0000781F  __moduchar                         
+     0000782B  __moduint                          
+     00007836  _Screen                            
+     00007856  __mulint                           
+     0000785C  __mul16                            
+
+ASxxxx Linker V03.00 + NoICE + sdld,  page 6.
 Hexadecimal  [32-Bits]
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
@@ -238,59 +253,51 @@ _HEADER0                            00000000    00000078 =         120. bytes (A
 
       Value  Global                              Global Defined In Module
       -----  --------------------------------   ------------------------
-ASxxxx Linker V03.00 + NoICE + sdld,  page 6.
-Hexadecimal  [32-Bits]
-
-Area                                    Addr        Size        Decimal Bytes (Attributes)
---------------------------------        ----        ----        ------- ----- ------------
-_DATA                               00007950    000002BD =         701. bytes (REL,CON)
-
-      Value  Global                              Global Defined In Module
-      -----  --------------------------------   ------------------------
-     00007950  _heap_top                          
-     00007952  _usingAnsiDrv                      print
-     00007953  _chTextLine                        ssh
-     000079D3  _ucEcho                            ssh
-     000079D4  _ucStandardDataTransfer            ssh
-     000079D5  _ucPubKey                          ssh
-     000079D6  _ucAnsi                            ssh
-     000079D7  _ucBlink                           ssh
-     000079D8  _ucCP437                           ssh
-     000079D9  _ucEnterHit                        ssh
-     000079DA  _ucWidth40                         ssh
-     000079DB  _ucConnNumber                      ssh
-     000079DC  _ucRcvData                         ssh
-     00007A5C  _ucKeySeq                          ssh
-     00007A61  _uiGetSize                         ssh
-     00007A63  _regs                              ssh
-     00007A6F  _helperCodeBlock                   UnapiHelper
-     00007A87  _helperCodeBlockTCP                UnapiHelper
-     00007A9F  _helperRegs                        UnapiHelper
-     00007AAB  _chHelperString                    UnapiHelper
-     00007B2B  _filename                          XYMODEM
-     00007B3F  _G                                 XYMODEM
-     00007B40  _TestTransfer                      XYMODEM
-     00007B41  _SentFileSize                      XYMODEM
-     00007B45  _chFileSize                        XYMODEM
-     00007B63  _chTransferConn                    XYMODEM
-     00007B64  _chDoubleFF                        XYMODEM
-     00007B65  _chProtocolString                  XYMODEM
-
 ASxxxx Linker V03.00 + NoICE + sdld,  page 7.
 Hexadecimal  [32-Bits]
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-_GSINIT                             00007C0D    0000000F =          15. bytes (REL,CON)
+_DATA                               00007870    000002BF =         703. bytes (REL,CON)
 
       Value  Global                              Global Defined In Module
       -----  --------------------------------   ------------------------
+     00007870  _heap_top                          
+     00007872  _usingAnsiDrv                      print
+     00007873  _chTextLine                        ssh
+     000078F3  _ucEcho                            ssh
+     000078F4  _ucStandardDataTransfer            ssh
+     000078F5  _ucPubKey                          ssh
+     000078F6  _ucAnsi                            ssh
+     000078F7  _ucBlink                           ssh
+     000078F8  _ucProfile                         ssh
+     000078F9  _ucWrapMode                        ssh
+     000078FA  _ucCP437                           ssh
+     000078FB  _ucEnterHit                        ssh
+     000078FC  _ucWidth40                         ssh
+     000078FD  _ucConnNumber                      ssh
+     000078FE  _ucRcvData                         ssh
+     0000797E  _ucKeySeq                          ssh
+     00007983  _uiGetSize                         ssh
+     00007985  _regs                              ssh
+     00007991  _helperCodeBlock                   UnapiHelper
+     000079A9  _helperCodeBlockTCP                UnapiHelper
+     000079C1  _helperRegs                        UnapiHelper
+     000079CD  _chHelperString                    UnapiHelper
+     00007A4D  _filename                          XYMODEM
+     00007A61  _G                                 XYMODEM
+     00007A62  _TestTransfer                      XYMODEM
+     00007A63  _SentFileSize                      XYMODEM
+     00007A67  _chFileSize                        XYMODEM
+     00007A85  _chTransferConn                    XYMODEM
+     00007A86  _chDoubleFF                        XYMODEM
+     00007A87  _chProtocolString                  XYMODEM
 ASxxxx Linker V03.00 + NoICE + sdld,  page 8.
 Hexadecimal  [32-Bits]
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-_GSFINAL                            00007C1C    00000001 =           1. bytes (REL,CON)
+_GSINIT                             00007B2F    0000000F =          15. bytes (REL,CON)
 
       Value  Global                              Global Defined In Module
       -----  --------------------------------   ------------------------
@@ -299,25 +306,34 @@ Hexadecimal  [32-Bits]
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-_HEAP                               00007C1D    00000000 =           0. bytes (REL,CON)
+_GSFINAL                            00007B3E    00000001 =           1. bytes (REL,CON)
 
       Value  Global                              Global Defined In Module
       -----  --------------------------------   ------------------------
-     00007C1D  _HEAP_start                        
-
 ASxxxx Linker V03.00 + NoICE + sdld,  page 10.
 Hexadecimal  [32-Bits]
 
 Area                                    Addr        Size        Decimal Bytes (Attributes)
 --------------------------------        ----        ----        ------- ----- ------------
-_HOME                               00007C1D    00000283 =         643. bytes (REL,CON)
+_HEAP                               00007B3F    00000000 =           0. bytes (REL,CON)
 
       Value  Global                              Global Defined In Module
       -----  --------------------------------   ------------------------
-     00007C1D  __modulong                         _modulong
-     00007CD0  __divulong                         _divulong
-     00007D41  __mullong                          _mullong
+     00007B3F  _HEAP_start                        
+
 ASxxxx Linker V03.00 + NoICE + sdld,  page 11.
+Hexadecimal  [32-Bits]
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+_HOME                               00007B3F    00000283 =         643. bytes (REL,CON)
+
+      Value  Global                              Global Defined In Module
+      -----  --------------------------------   ------------------------
+     00007B3F  __modulong                         _modulong
+     00007BF2  __divulong                         _divulong
+     00007C63  __mullong                          _mullong
+ASxxxx Linker V03.00 + NoICE + sdld,  page 12.
 
 Files Linked                              [ module(s) ]
 
@@ -369,7 +385,7 @@ C:\SDCC\4.1.0\bin\..\lib\z80/z80.lib      [ modunsigned.rel ]
 C:\fusion-c\fusion-c\lib\fusion.lib       [ screen.rel ]
 C:\SDCC\4.1.0\bin\..\lib\z80/z80.lib      [ mul.rel ]
 
-ASxxxx Linker V03.00 + NoICE + sdld,  page 12.
+ASxxxx Linker V03.00 + NoICE + sdld,  page 13.
 
 User Base Address Definitions
 

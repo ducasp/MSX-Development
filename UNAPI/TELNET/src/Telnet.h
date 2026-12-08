@@ -2,7 +2,7 @@
 --
 -- telnet.h
 --   Simple TELNET client using UNAPI for MSX.
---   Revision 2.01
+--   Revision 2.02
 --
 -- Requires SDCC and Fusion-C library to compile
 -- Copyright (c) 2019-2026 Oduvaldo Pavan Junior ( ducasp@gmail.com )
@@ -106,11 +106,11 @@ const char ucUsage[] = "Usage: telnet <server[:port]> [a] [b] [r] [o] [c]\r\n\r\
 
 //Versions
 #ifndef AO_FOSSIL_ADAPTER
-const char ucSWInfo[] = "> MSX UNAPI TELNET Client v2.01 <\r\n (c) 2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp\r\n\r\n";
-const char ucSWInfoANSI[] = "\x1b[31m> MSX UNAPI TELNET Client v2.01 <\r\n (c) 2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp\x1b[0m\r\n";
+const char ucSWInfo[] = "> MSX UNAPI TELNET Client v2.02 <\r\n (c) 2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp\r\n\r\n";
+const char ucSWInfoANSI[] = "\x1b[31m> MSX UNAPI TELNET Client v2.02 <\r\n (c) 2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp\x1b[0m\r\n";
 #else
-const char ucSWInfo[] = "> MSX BaDCaT ANSI Terminal v2.01 <\r\n (c) 2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp\r\n Contributor: Andres Ortiz\r\n\r\n";
-const char ucSWInfoANSI[] = "\x1b[37m> MSX BaDCaT ANSI Terminal v2.01 <\r\n\x1b[31m (c) 2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp\r\nContributor: Andres Ortiz\r\n\r\n";
+const char ucSWInfo[] = "> MSX BaDCaT ANSI Terminal v2.02 <\r\n (c) 2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp\r\n Contributor: Andres Ortiz\r\n\r\n";
+const char ucSWInfoANSI[] = "\x1b[37m> MSX BaDCaT ANSI Terminal v2.02 <\r\n\x1b[31m (c) 2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp\r\nContributor: Andres Ortiz\r\n\r\n";
 unsigned char serialmode = 0;
 #endif
 const char ucCursor_Up[] = "\x1b[A";
@@ -121,9 +121,15 @@ const char ucCursor_Backward[] = "\x1b[D";
 const char ucKey_Home[] = "\x1b[1~";
 const char ucKey_Insert[] = "\x1b[2~";
 const char ucKey_Delete[] = "\x1b[3~";
+// BBS ANSI and BBS XTERM profile variants
+const char ucKey_HomeAnsi[] = "\x1b[H";
+const char ucKey_HomeXterm[] = "\x1bOH";
+const char ucKey_InsertAnsi[] = "\x1b[@";
 // CTRL+SHIFT+F1/F2 are F11/F12; the BIOS generates F6/F7 from FNKSTR
 const char ucKey_F11[] = "\x1b[23~";
 const char ucKey_F12[] = "\x1b[24~";
+// Sent when CTRL+SHIFT+F5 is pressed while already in the CYGWIN profile
+const char ucCygwinSetup[] = "export LANG=C; export LANGUAGE=en; export TERM=cygwin\r";
 // What F1-F10 send, as in the Linux console. They go into FNKSTR, so the
 // BIOS puts them in the key buffer, and SHIFT+F1-F5 give F6-F10 as on any MSX.
 const char ucFnKeySeq[10][6] = {"\x1b[[A", "\x1b[[B", "\x1b[[C", "\x1b[[D", "\x1b[[E",
@@ -260,11 +266,18 @@ const char ucCP437Font[] = {
     0x00,0x38,0x38,0x38,0x38,0x38,0x38,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
 };
 
+// Terminal profiles
+#define PROFILE_ANSI   0
+#define PROFILE_XTERM  1
+#define PROFILE_CYGWIN 2
+
 //Our Flags
 unsigned char ucEcho; //Echo On?
 unsigned char ucAutoDownload; //Auto download on binary transfers?
 unsigned char ucAnsi; //Using ANSI rendering?
 unsigned char ucBlink; //Blink support on?
+unsigned char ucProfile; //Active terminal profile
+unsigned char ucWrapMode; //1 = deferred wrap, 0 = immediate wrap
 unsigned char ucCP437; //Using custom CP437 if MSX1?
 unsigned char ucEnterHit; //user has input enter?
 unsigned char ucWidth40; //Detected 40 Columns or less?
@@ -307,4 +320,7 @@ void ParseTelnetData(void);
 void SendCursorPosition(unsigned int uiCursorPosition) __z88dk_fastcall;
 void SendKey(unsigned char ucKey, unsigned char ucUseCrLf);
 unsigned char MatchFnKey(unsigned char ucLen, unsigned char *ucSeqLen);
+void SetProfile(unsigned char ucNewProfile);
+void SendProfileFnKey(unsigned char ucKey);
+void SendCygwinSetup(void);
 #endif // _TELNET_HEADER_INCLUDED

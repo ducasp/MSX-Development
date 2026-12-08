@@ -1,15 +1,30 @@
-# TELNET v2.01
+# TELNET v2.02
 
 (c)2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp
 
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/R6R2BRGX6)
 
+# CHANGELOG v2.02
+    - Added three terminal profiles: BBS ANSI, BBS XTERM and CYGWIN. BBS ANSI
+      matches SyncTERM: F1-F5 are `ESC[11~`..`ESC[15~`, HOME is `ESC[H`,
+      INS is `ESC[@`, and DEL is `0x7F`. BBS XTERM uses xterm keys. CYGWIN
+      uses the Linux console keys.
+    - CTRL+SHIFT+F3/F4/F5 select the profiles. TELNET starts in BBS ANSI.
+      All profiles start with deferred wrap off; CTRL+F4 turns deferred wrap
+      on for the current session.
+    - The client's own commands remain CTRL+F1/F2/F3/F5: file transfer,
+      echo, CR/CR-LF and exit. CTRL+HOME and CTRL+INS still send CTRL+K and
+      CTRL+R. Pressing CTRL+SHIFT+F5 while already in CYGWIN sends the Linux
+      shell setup line.
+    - F6-F10 (`SHIFT+F1-F5`) and F11/F12 (`CTRL+SHIFT+F1/F2`) keep their
+      existing sequences.
+
 # CHANGELOG v2.01
     - Updated MSX2ANSI with DEC Special Graphics (ACS) line drawing.
     - Function keys now send the Linux console sequences: F1-F5 are
       `ESC[[A`..`ESC[[E`, SHIFT+F1-F5 send F6-F10, CTRL+SHIFT+F1/F2 send
-      F11/F12, and HOME, INS and DEL send `ESC[1~`, `ESC[2~` and `ESC[3~`.
+      F11/F12, and HOME, INS and DEL send ESC[1~, ESC[2~ and ESC[3~.
     - The client's own commands moved to CTRL+F1/F2/F3/F5: file transfer,
       echo, CR/CR-LF and exit. CTRL+F4 toggles deferred/immediate wrap.
       CTRL+HOME and CTRL+INS still send CTRL+K and CTRL+R.
@@ -338,17 +353,62 @@ Example to connect to rainmaker:
 
 telnet rainmaker.wunderground.com:23
 
-Most keys and CTRL+KEY combinations are sent to the telnet server. F1-F5 send
-the Linux console sequences, SHIFT+F1-F5 send F6-F10, CTRL+SHIFT+F1/F2 send
-F11/F12, and HOME, INS and DEL send ESC[1~, ESC[2~ and ESC[3~. CTRL+HOME and
-CTRL+INS still send CTRL+K and CTRL+R.
+The active profile controls these keys:
+
+| Profile | Select with | F1-F5 | HOME | INS | DEL | Default wrap |
+|---|---|---|---|---|---|---|
+| BBS ANSI | CTRL+SHIFT+F3 | `ESC[11~`..`ESC[15~` | `ESC[H` | `ESC[@` | `0x7F` | Immediate |
+| BBS XTERM | CTRL+SHIFT+F4 | `ESCOP`..`ESCOS`, `ESC[15~` | `ESCOH` | `ESC[2~` | `ESC[3~` | Immediate |
+| CYGWIN | CTRL+SHIFT+F5 | `ESC[[A`..`ESC[[E` | `ESC[1~` | `ESC[2~` | `ESC[3~` | Immediate |
+
+TELNET starts in BBS ANSI. All profiles start with deferred wrap off. If a
+program redraws incorrectly, press CTRL+F4 to turn deferred wrap on. Press it
+again to go back to immediate wrap.
+
+In the CYGWIN profile, pressing CTRL+SHIFT+F5 again sends:
+
+```sh
+export LANG=C; export LANGUAGE=en; export TERM=cygwin
+```
+
+Press it at a Linux shell prompt. The first press only switches the profile.
+
+## Special keys
+
+F1-F5, HOME, INS and DEL use the active profile. The profile table above shows
+their sequences.
+
+| Key | Action |
+|---|---|
+| F1-F5 | Active profile's F1-F5 |
+| HOME | Home |
+| INS | Insert |
+| DEL | Delete |
+| Arrows | Cursor keys |
+| SHIFT+F1-F5 | F6-F10 |
+| CTRL+SHIFT+F1/F2 | F11/F12 |
+| CTRL+HOME | CTRL+K |
+| CTRL+INS | CTRL+R |
+
+The client's own commands:
+
+| Key | Action |
+|---|---|
+| CTRL+F1 | File transfer |
+| CTRL+F2 | Echo on/off |
+| CTRL+F3 | CR/CR-LF |
+| CTRL+F4 | Deferred wrap on/off |
+| CTRL+F5 | Exit |
+| CTRL+SHIFT+F3 | BBS ANSI profile |
+| CTRL+SHIFT+F4 | BBS XTERM profile |
+| CTRL+SHIFT+F5 | Select CYGWIN; sends the setup line when active |
+
+HOME requires a keyboard with a HOME key. All other keys and CTRL combinations
+are sent unchanged. End, Page Up and Page Down are not bound.
 
 On the remote side, use TERM=linux, or TERM=cygwin if your system provides it,
 so curses programs read the same key codes. TERM=ansi expects different
-F-key codes and may ignore them.
-
-The client's own commands are CTRL+F1 (file transfer), CTRL+F2 (echo),
-CTRL+F3 (CR/CR-LF), CTRL+F4 (deferred/immediate wrap) and CTRL+F5 (exit).
+F-key codes and may ignore them. BBS ANSI and BBS XTERM do not need terminfo.
 
 By default, echo is ON when the server does not negotiate echo, and it follows
 the server's negotiation request. If that does not work, press CTRL+F2 to

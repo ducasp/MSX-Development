@@ -3,7 +3,7 @@
 -- telnet.c
 --   Simple TELNET client using UNAPI for MSX.
 --   Also supports Andres Ortiz ESP8266 BaDCaT modem
---   Revision 2.01
+--   Revision 2.02
 --
 -- Requires SDCC and Fusion-C library to compile
 -- Copyright (c) 2019 - 2026 Oduvaldo Pavan Junior ( ducasp@gmail.com )
@@ -312,11 +312,28 @@ void SendKey(unsigned char ucKey, unsigned char ucUseCrLf)
     // CTRL+K/R only if CTRL is down and HOME/INS isn't: if a key was let go
     // before we got here, a lost CTRL+K is safer than HOME cutting a line in nano
     else if ((ucKey == 11)&&((ucMT6 & 0x02)||(!(ucMT8 & 0x02)))) // HOME?
-        TxUnsafeData (ucConnNumber, ucKey_Home, 4);
+    {
+        if (ucProfile == PROFILE_ANSI)
+            TxUnsafeData (ucConnNumber, ucKey_HomeAnsi, 3);
+        else if (ucProfile == PROFILE_XTERM)
+            TxUnsafeData (ucConnNumber, ucKey_HomeXterm, 3);
+        else
+            TxUnsafeData (ucConnNumber, ucKey_Home, 4);
+    }
     else if ((ucKey == 18)&&((ucMT6 & 0x02)||(!(ucMT8 & 0x04)))) // INS?
-        TxUnsafeData (ucConnNumber, ucKey_Insert, 4);
+    {
+        if (ucProfile == PROFILE_ANSI)
+            TxUnsafeData (ucConnNumber, ucKey_InsertAnsi, 3);
+        else
+            TxUnsafeData (ucConnNumber, ucKey_Insert, 4);
+    }
     else if (ucKey == 127) // DEL?
-        TxUnsafeData (ucConnNumber, ucKey_Delete, 4);
+    {
+        if (ucProfile == PROFILE_ANSI)
+            TxByte (ucConnNumber, 0x7f);
+        else
+            TxUnsafeData (ucConnNumber, ucKey_Delete, 4);
+    }
     else
         // Send the byte directly
         TxByte (ucConnNumber, ucKey);
@@ -347,6 +364,44 @@ unsigned char MatchFnKey(unsigned char ucLen, unsigned char *ucSeqLen)
         }
     }
     return 0;
+}
+
+// Switches the terminal profile and starts it with deferred wrap off
+void SetProfile(unsigned char ucNewProfile)
+{
+    ucProfile = ucNewProfile;
+    ucWrapMode = 0;
+    if (ucAnsi)
+        AnsiSetWrapMode(ucWrapMode);
+}
+
+// Sends F1-F5 using the active profile's sequences
+void SendProfileFnKey(unsigned char ucKey)
+{
+    if (ucProfile == PROFILE_CYGWIN)
+    {
+        TxUnsafeData(ucConnNumber, (unsigned char*)"\x1b[[", 3);
+        TxByte(ucConnNumber, 'A' + ucKey - 1);
+    }
+    else if ((ucProfile == PROFILE_XTERM) && (ucKey <= 4))
+    {
+        TxUnsafeData(ucConnNumber, (unsigned char*)"\x1bO", 2);
+        TxByte(ucConnNumber, 'P' + ucKey - 1);
+    }
+    else if (ucKey == 5)
+        TxUnsafeData(ucConnNumber, (unsigned char*)"\x1b[15~", 5);
+    else
+    {
+        TxUnsafeData(ucConnNumber, (unsigned char*)"\x1b[1", 3);
+        TxByte(ucConnNumber, '0' + ucKey);
+        TxByte(ucConnNumber, '~');
+    }
+}
+
+// Sends the Linux shell setup line for the CYGWIN profile
+void SendCygwinSetup(void)
+{
+    TxUnsafeData(ucConnNumber, (unsigned char*)ucCygwinSetup, sizeof(ucCygwinSetup) - 1);
 }
 
 // Checks Input Data received from command Line and copy to the variables
@@ -431,7 +486,6 @@ int main(char** argv, int argc)
     unsigned char *ucFnkStr = (unsigned char*)0xF87F;
     unsigned char ucF5Exit = 0;
     unsigned char ucUseCrLf = 0;
-    unsigned char ucWrapMode = 1; //1 = deferred wrap, 0 = immediate wrap
     unsigned char ucFnLock = 0; //a CTRL+F-key command ran: ignore F-keys until all are released
     unsigned char ucKeyLen, ucSeqLen, ucFnKey, i;
     unsigned char ucMSXType;
@@ -529,6 +583,9 @@ int main(char** argv, int argc)
             Width(80);
     }
 
+    // BBS ANSI is the default for TELNET
+    SetProfile(PROFILE_ANSI);
+
     if (!ucAnsi)
     {
         print(ucSWInfo);
@@ -600,8 +657,13 @@ int main(char** argv, int argc)
                 ucFnKey = MatchFnKey(ucKeyLen, &ucSeqLen);
                 if (!ucFnKey)
                     ucSeqLen = 0;
-                else if (ucMT6 & 0x02) //F-key without CTRL: send its sequence, no echo
-                    TxUnsafeData (ucConnNumber, ucKeySeq, ucSeqLen);
+                else if (ucMT6 & 0x02) //F-key without CTRL
+                {
+                    if (ucFnKey <= 5)
+                        SendProfileFnKey(ucFnKey);
+                    else
+                        TxUnsafeData (ucConnNumber, ucKeySeq, ucSeqLen);
+                }
                 else if (!ucFnLock) //CTRL+F-key: TELNET's own commands
                 {
                     ucFnLock = 1;
@@ -626,6 +688,17 @@ int main(char** argv, int argc)
                         TxUnsafeData (ucConnNumber, ucKey_F11, 5);
                     else if (ucFnKey == 7) //CTRL+SHIFT+F2: F12
                         TxUnsafeData (ucConnNumber, ucKey_F12, 5);
+                    else if (ucFnKey == 8) //CTRL+SHIFT+F3: BBS ANSI
+                        SetProfile(PROFILE_ANSI);
+                    else if (ucFnKey == 9) //CTRL+SHIFT+F4: BBS XTERM
+                        SetProfile(PROFILE_XTERM);
+                    else if (ucFnKey == 10) //CTRL+SHIFT+F5: CYGWIN / setup
+                    {
+                        if (ucProfile == PROFILE_CYGWIN)
+                            SendCygwinSetup();
+                        else
+                            SetProfile(PROFILE_CYGWIN);
+                    }
                 }
                 // Not an F-key sequence (or keys typed after one): send as typed
                 for (i = ucSeqLen; i < ucKeyLen; ++i)

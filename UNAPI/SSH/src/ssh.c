@@ -87,11 +87,28 @@ void SendKey(unsigned char ucKey, unsigned char ucUseCrLf)
     // CTRL+K/R only if CTRL is down and HOME/INS isn't: if a key was let go
     // before we got here, a lost CTRL+K is safer than HOME cutting a line in nano
     else if ((ucKey == 11)&&((ucMT6 & 0x02)||(!(ucMT8 & 0x02)))) // HOME?
-        TxUnsafeData (ucConnNumber, ucKey_Home, 4);
+    {
+        if (ucProfile == PROFILE_ANSI)
+            TxUnsafeData (ucConnNumber, ucKey_HomeAnsi, 3);
+        else if (ucProfile == PROFILE_XTERM)
+            TxUnsafeData (ucConnNumber, ucKey_HomeXterm, 3);
+        else
+            TxUnsafeData (ucConnNumber, ucKey_Home, 4);
+    }
     else if ((ucKey == 18)&&((ucMT6 & 0x02)||(!(ucMT8 & 0x04)))) // INS?
-        TxUnsafeData (ucConnNumber, ucKey_Insert, 4);
+    {
+        if (ucProfile == PROFILE_ANSI)
+            TxUnsafeData (ucConnNumber, ucKey_InsertAnsi, 3);
+        else
+            TxUnsafeData (ucConnNumber, ucKey_Insert, 4);
+    }
     else if (ucKey == 127) // DEL?
-        TxUnsafeData (ucConnNumber, ucKey_Delete, 4);
+    {
+        if (ucProfile == PROFILE_ANSI)
+            TxByte (ucConnNumber, 0x7f);
+        else
+            TxUnsafeData (ucConnNumber, ucKey_Delete, 4);
+    }
     else
         // Send the byte directly
         TxByte (ucConnNumber, ucKey);
@@ -124,10 +141,48 @@ unsigned char MatchFnKey(unsigned char ucLen, unsigned char *ucSeqLen)
     return 0;
 }
 
+// Switches the terminal profile and starts it with deferred wrap off
+void SetProfile(unsigned char ucNewProfile)
+{
+    ucProfile = ucNewProfile;
+    ucWrapMode = 0;
+    if (ucAnsi)
+        AnsiSetWrapMode(ucWrapMode);
+}
+
+// Sends F1-F5 using the active profile's sequences
+void SendProfileFnKey(unsigned char ucKey)
+{
+    if (ucProfile == PROFILE_CYGWIN)
+    {
+        TxUnsafeData(ucConnNumber, (unsigned char*)"\x1b[[", 3);
+        TxByte(ucConnNumber, 'A' + ucKey - 1);
+    }
+    else if ((ucProfile == PROFILE_XTERM) && (ucKey <= 4))
+    {
+        TxUnsafeData(ucConnNumber, (unsigned char*)"\x1bO", 2);
+        TxByte(ucConnNumber, 'P' + ucKey - 1);
+    }
+    else if (ucKey == 5)
+        TxUnsafeData(ucConnNumber, (unsigned char*)"\x1b[15~", 5);
+    else
+    {
+        TxUnsafeData(ucConnNumber, (unsigned char*)"\x1b[1", 3);
+        TxByte(ucConnNumber, '0' + ucKey);
+        TxByte(ucConnNumber, '~');
+    }
+}
+
+// Sends the Linux shell setup line for the CYGWIN profile
+void SendCygwinSetup(void)
+{
+    TxUnsafeData(ucConnNumber, (unsigned char*)ucCygwinSetup, sizeof(ucCygwinSetup) - 1);
+}
+
 // Checks Input Data received from command Line and copy to the variables
 // It is mandatory to have server as first argument
 // All other arguments are optional
-unsigned int IsValidInput (char**argv, int argc, unsigned char *ucServer, unsigned char *ucPort, unsigned char *ucAnsiOption, unsigned char *ucMSX1CustomFont, unsigned char *ucAnonymous, unsigned char *ucFilter, unsigned char *ucUtf8ToCp437, unsigned char *ucInteractive, unsigned char *ucPubKeyAuth)
+unsigned int IsValidInput (char**argv, int argc, unsigned char *ucServer, unsigned char *ucPort, unsigned char *ucAnsiOption, unsigned char *ucMSX1CustomFont, unsigned char *ucAnonymous, unsigned char *ucInteractive, unsigned char *ucPubKeyAuth)
 {
 	unsigned int iRet = 0;
 	unsigned char * ucMySeek = NULL;
@@ -137,8 +192,6 @@ unsigned int IsValidInput (char**argv, int argc, unsigned char *ucServer, unsign
 	//Defaults
 	*ucInteractive = 0;
 	*ucPubKeyAuth = 0;
-	*ucFilter = 0; //non-ANSI filtering off by default
-	*ucUtf8ToCp437 = 1; //UTF-8 to CP437 translation on by default
     ucStandardDataTransfer = 1;
     *ucAnonymous = 0;
     *ucAnsiOption = 1; //try to render ANSI if possible
@@ -182,10 +235,6 @@ unsigned int IsValidInput (char**argv, int argc, unsigned char *ucServer, unsign
                     *ucInteractive = 1; //try keyboard interactive authentication
                 else if ( (ucInput[0]=='a')||(ucInput[0]=='A') )
                     *ucAnonymous = 1; //no password or username
-                else if ( (ucInput[0]=='n')||(ucInput[0]=='N') )
-                    *ucFilter = 1; //enable non-ANSI filtering
-                else if ( (ucInput[0]=='u')||(ucInput[0]=='U') )
-                    *ucUtf8ToCp437 = 0; //disable UTF-8 to CP437 translation
                 else if ( (ucInput[0]=='p')||(ucInput[0]=='P') )
                     *ucPubKeyAuth = 1; //public key authentication
                 else if ( (ucInput[0]=='r')||(ucInput[0]=='R') )
@@ -206,13 +255,12 @@ int main(char** argv, int argc)
     unsigned char *ucFnkStr = (unsigned char*)0xF87F;
     unsigned char ucF5Exit = 0;
     unsigned char ucUseCrLf = 0;
-    unsigned char ucWrapMode = 1; //1 = deferred wrap, 0 = immediate wrap
     unsigned char ucFnLock = 0; //a CTRL+F-key command ran: ignore F-keys until all are released
     unsigned char ucKeyLen, ucSeqLen, ucFnKey, i;
     unsigned int uiChrDestRamAddr;
     unsigned char ucHostKeyVerification;
     unsigned char *ucRcvDataMemoryTmp, *ucPromptStringTmp;
-    unsigned char ucAnonymous,ucInteractive, ucPubKey, ucPrompts, ucPrompts2, ucState, ucInteractiveFail, ucFilter, ucUtf8ToCp437, ucPtyModifiers, ucSavedPtyModifiers, ucModifierRc, ucPromptResponseEcho;
+    unsigned char ucAnonymous,ucInteractive, ucPubKey, ucPrompts, ucPrompts2, ucState, ucInteractiveFail, ucPromptResponseEcho;
 
     //we detect if enter was hit to avoid popping up protocol selection if transmit binary command is received in initial negotiations
     ucEnterHit = 0;
@@ -228,7 +276,7 @@ int main(char** argv, int argc)
 	initPrint();
 
 	// Validate command line parameters
-    if(!IsValidInput(argv, argc, ucServer, ucPort, &ucAnsi, &ucCP437, &ucAnonymous, &ucFilter, &ucUtf8ToCp437, &ucInteractive, &ucPubKey))
+    if(!IsValidInput(argv, argc, ucServer, ucPort, &ucAnsi, &ucCP437, &ucAnonymous, &ucInteractive, &ucPubKey))
 	{
 		// If invalid parameters, just show some instructions
 		print(ucSWInfo);
@@ -281,6 +329,9 @@ int main(char** argv, int argc)
         }
     }
 
+    // Cygwin/Linux shell behavior is the default for SSH
+    SetProfile(PROFILE_CYGWIN);
+
     if (!ucAnsi)
     {
         print(ucSWInfo);
@@ -289,7 +340,7 @@ int main(char** argv, int argc)
         print(ucSWInfoANSI);
 
     // Time to check for SSH availability
-	if (!InitializeUNAPIS(&ucInteractive, &ucFilter, &ucUtf8ToCp437, &ucHostKeyVerification, &ucPubKey))
+	if (!InitializeUNAPIS(&ucInteractive, &ucHostKeyVerification, &ucPubKey))
     {
         if (ucAnsi) //Using MSX2ANSI?
             endAnsi();
@@ -452,23 +503,6 @@ int main(char** argv, int argc)
 
     if ( ucRet == ERR_OK)
     {
-        // Apply the PTY output modifiers after the connection is established.
-        // A failure is reported but is not fatal.
-        ucPtyModifiers = 0;
-        if (ucFilter)
-            ucPtyModifiers |= SSH_PTY_MODIFIER_ANSI_FILTER;
-        if (ucUtf8ToCp437)
-            ucPtyModifiers |= SSH_PTY_MODIFIER_UTF8_TO_CP437;
-        if (ucPtyModifiers)
-        {
-            ucModifierRc = SetPtyModifiers (ucConnNumber, ucPtyModifiers);
-            sprintf(chTextLine,"PTY modifiers: filter %s, UTF-8->CP437 %s, RC=%u\r\n",
-                    ucFilter ? "ON" : "OFF",
-                    ucUtf8ToCp437 ? "ON" : "OFF",
-                    ucModifierRc);
-            print(chTextLine);
-        }
-
         // Ok, we are connected, now we stay looping into this state
         // machine until key assigned to exit is pressed
         do
@@ -490,21 +524,19 @@ int main(char** argv, int argc)
                 ucFnKey = MatchFnKey(ucKeyLen, &ucSeqLen);
                 if (!ucFnKey)
                     ucSeqLen = 0;
-                else if (ucMT6 & 0x02) //F-key without CTRL: send its sequence, no echo
-                    TxUnsafeData (ucConnNumber, ucKeySeq, ucSeqLen);
+                else if (ucMT6 & 0x02) //F-key without CTRL
+                {
+                    if (ucFnKey <= 5)
+                        SendProfileFnKey(ucFnKey);
+                    else
+                        TxUnsafeData (ucConnNumber, ucKeySeq, ucSeqLen);
+                }
                 else if (!ucFnLock) //CTRL+F-key: SSH's own commands
                 {
                     ucFnLock = 1;
                     if (ucFnKey == 1) //CTRL+F1: Start Transfer
                     {
-                        // Downloads carry binary data, so suspend filtering/translation
-                        // while receiving and restore the previous state afterwards.
-                        ucSavedPtyModifiers = ucPtyModifiers;
-                        if (ucSavedPtyModifiers)
-                            SetPtyModifiers (ucConnNumber, 0);
                         XYModemGet(ucConnNumber, ucStandardDataTransfer);
-                        if (ucSavedPtyModifiers)
-                            SetPtyModifiers (ucConnNumber, ucSavedPtyModifiers);
                     }
                     else if (ucFnKey == 2) //CTRL+F2: Change Echo
                         ucEcho = !ucEcho;
@@ -525,6 +557,17 @@ int main(char** argv, int argc)
                         TxUnsafeData (ucConnNumber, ucKey_F11, 5);
                     else if (ucFnKey == 7) //CTRL+SHIFT+F2: F12
                         TxUnsafeData (ucConnNumber, ucKey_F12, 5);
+                    else if (ucFnKey == 8) //CTRL+SHIFT+F3: BBS ANSI
+                        SetProfile(PROFILE_ANSI);
+                    else if (ucFnKey == 9) //CTRL+SHIFT+F4: BBS XTERM
+                        SetProfile(PROFILE_XTERM);
+                    else if (ucFnKey == 10) //CTRL+SHIFT+F5: CYGWIN / setup
+                    {
+                        if (ucProfile == PROFILE_CYGWIN)
+                            SendCygwinSetup();
+                        else
+                            SetProfile(PROFILE_CYGWIN);
+                    }
                 }
                 // Not an F-key sequence (or keys typed after one): send as typed
                 for (i = ucSeqLen; i < ucKeyLen; ++i)

@@ -9,8 +9,6 @@
     - Base is Telnet 1.34
     - Support to Keyboard Interactive, User public key, anonymous and regular
       username/password authentication
-    - Optional non-ANSI escape sequence filtering (off by default)
-    - UTF-8 to CP437 translation (on by default when supported)
     - Blink support is enabled by default; use b to disable it
     - MSX2ANSI DEC Special Graphics (ACS) line drawing
     - Support MSX 1 (why? not sure, but it does)
@@ -24,7 +22,7 @@ UNAPI adapter is compatible with MSX1.
 
 # USAGE
 
-ssh server:port [a] [b] [k] [n] [u] [p] [o] [r] [c]
+ssh server:port [a] [b] [k] [p] [o] [r] [c]
 
 server:port: 192.168.0.1 or conchaos.synchro.net
 
@@ -38,12 +36,6 @@ b - Disables blink support for faster rendering. Blink is on by default.
 
 k - Keyboard Interactive authentication.
 
-n - Enables non-ANSI escape sequence filtering if the implementation has it.
-Filtering is off by default.
-
-u - Disables UTF-8 to CP437 translation. Translation is on by default when the
-implementation supports it.
-
 p - public key authentication, uses the key loaded or generated in the implementation
 to authenticate the user
 
@@ -55,17 +47,60 @@ not like the timing of MSX and they do not work no matter what.
 
 c - turns off custom CP437 that is loaded ONLY when a MSX1 is detected
 
-Filtering and UTF-8 to CP437 translation are set on the SSH implementation
-after the connection opens. They are temporarily disabled during X/YMODEM
-downloads and restored when the transfer finishes or fails.
+The active profile controls these keys:
 
-Most keys and CTRL+KEY combinations are sent to the shell. F1-F5 send the
-Linux console sequences, SHIFT+F1-F5 send F6-F10, CTRL+SHIFT+F1/F2 send
-F11/F12, and HOME, INS and DEL send ESC[1~, ESC[2~ and ESC[3~. CTRL+HOME and
-CTRL+INS still send CTRL+K and CTRL+R.
+| Profile | Select with | F1-F5 | HOME | INS | DEL | Default wrap |
+|---|---|---|---|---|---|---|
+| BBS ANSI | CTRL+SHIFT+F3 | `ESC[11~`..`ESC[15~` | `ESC[H` | `ESC[@` | `0x7F` | Immediate |
+| BBS XTERM | CTRL+SHIFT+F4 | `ESCOP`..`ESCOS`, `ESC[15~` | `ESCOH` | `ESC[2~` | `ESC[3~` | Immediate |
+| CYGWIN | CTRL+SHIFT+F5 | `ESC[[A`..`ESC[[E` | `ESC[1~` | `ESC[2~` | `ESC[3~` | Immediate |
 
-The client's own commands are CTRL+F1 (file transfer), CTRL+F2 (echo),
-CTRL+F3 (CR/CR-LF), CTRL+F4 (deferred/immediate wrap) and CTRL+F5 (exit).
+SSH starts in CYGWIN. All profiles start with deferred wrap off. If a program
+redraws incorrectly, press CTRL+F4 to turn deferred wrap on. Press it again to
+go back to immediate wrap.
+
+In the CYGWIN profile, pressing CTRL+SHIFT+F5 sends:
+
+```sh
+export LANG=C; export LANGUAGE=en; export TERM=cygwin
+```
+
+Press it at a Linux shell prompt. SSH starts in CYGWIN, so the first press
+sends the setup line. On a host where TERM is already correct, use this only
+when you need the locale setup.
+
+## Special keys
+
+F1-F5, HOME, INS and DEL use the active profile. The profile table above shows
+their sequences.
+
+| Key | Action |
+|---|---|
+| F1-F5 | Active profile's F1-F5 |
+| HOME | Home |
+| INS | Insert |
+| DEL | Delete |
+| Arrows | Cursor keys |
+| SHIFT+F1-F5 | F6-F10 |
+| CTRL+SHIFT+F1/F2 | F11/F12 |
+| CTRL+HOME | CTRL+K |
+| CTRL+INS | CTRL+R |
+
+The client's own commands:
+
+| Key | Action |
+|---|---|
+| CTRL+F1 | File transfer |
+| CTRL+F2 | Echo on/off |
+| CTRL+F3 | CR/CR-LF |
+| CTRL+F4 | Deferred wrap on/off |
+| CTRL+F5 | Exit |
+| CTRL+SHIFT+F3 | BBS ANSI profile |
+| CTRL+SHIFT+F4 | BBS XTERM profile |
+| CTRL+SHIFT+F5 | Select CYGWIN; sends the setup line when active |
+
+HOME requires a keyboard with a HOME key. All other keys and CTRL combinations
+are sent unchanged. End, Page Up and Page Down are not bound.
 
 By default, echo is OFF. If for some reason that do not work, you can press
 CTRL+F2 to change the current echo state.

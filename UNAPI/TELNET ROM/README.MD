@@ -1,4 +1,4 @@
-# TELNET ROM v2.00
+# TELNET ROM v2.02
 
 (c)2019-2026 Oduvaldo Pavan Junior - ducasp@gmail.com
 
@@ -8,6 +8,20 @@ https://github.com/DamnedAngel/MSX-Templates-for-VisualStudio
 
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/R6R2BRGX6)
+
+# CHANGELOG v2.02 ROM
+
+    - Added three terminal profiles: BBS ANSI, BBS XTERM and CYGWIN. BBS ANSI
+      matches SyncTERM: F1-F5 are `ESC[11~`..`ESC[15~`, HOME is `ESC[H`,
+      INS is `ESC[@`, and DEL is `0x7F`. BBS XTERM uses xterm keys. CYGWIN
+      uses the Linux console keys.
+    - CTRL+SHIFT+F3/F4/F5 select the profiles. The ROM starts in BBS ANSI.
+      All profiles start with deferred wrap off; CTRL+F4 turns deferred wrap
+      on for the current session.
+    - Pressing CTRL+SHIFT+F5 while already in CYGWIN sends the Linux shell
+      setup line. CTRL+F2/F3/F4/F5 keep their existing commands.
+    - F6-F10 (`SHIFT+F1-F5`) and F11/F12 (`CTRL+SHIFT+F1/F2`) keep their
+      existing sequences.
 
 # CHANGELOG v2.00 ROM
 
@@ -30,7 +44,7 @@ https://github.com/DamnedAngel/MSX-Templates-for-VisualStudio
     - This version will show a menu allowing you to choose a few pre-loaded BBS's or
       entering the server name / IP address for any other BBS you want
     - Since there is no file transfer support, CTRL+F1 is unused
-    - CTRL+F4 toggles between deferred wrap (default) and immediate wrap
+    - CTRL+F4 turns deferred wrap on when a program needs it
     - To quit a Telnet session if you can't get the other side to disconnect you, hit CTRL+F5
     - When connection is lost or CTRL+F5 is hit, you get back to the menu to select a pre-loaded
       BBS or enter the server name / IP address
@@ -301,13 +315,58 @@ usable, taking a couple of seconds to draw ANSI menus.
 Once the ROM boots you are greeted with a menu showing a few pre-loaded TELNET
 BBS's or you can enter the server address and port if connecting to other server.
 
-Most keys and CTRL+KEY combinations are sent to the telnet server. F1-F5 send
-the Linux console sequences, SHIFT+F1-F5 send F6-F10, CTRL+SHIFT+F1/F2 send
-F11/F12, and HOME, INS and DEL send ESC[1~, ESC[2~ and ESC[3~. CTRL+HOME and
-CTRL+INS still send CTRL+K and CTRL+R.
+The active profile controls these keys:
 
-To exit the current session, press CTRL+F5. CTRL+F2 changes the echo state,
-CTRL+F3 toggles CR/CR-LF, and CTRL+F4 toggles deferred/immediate wrap.
+| Profile | Select with | F1-F5 | HOME | INS | DEL | Default wrap |
+|---|---|---|---|---|---|---|
+| BBS ANSI | CTRL+SHIFT+F3 | `ESC[11~`..`ESC[15~` | `ESC[H` | `ESC[@` | `0x7F` | Immediate |
+| BBS XTERM | CTRL+SHIFT+F4 | `ESCOP`..`ESCOS`, `ESC[15~` | `ESCOH` | `ESC[2~` | `ESC[3~` | Immediate |
+| CYGWIN | CTRL+SHIFT+F5 | `ESC[[A`..`ESC[[E` | `ESC[1~` | `ESC[2~` | `ESC[3~` | Immediate |
+
+The ROM starts in BBS ANSI. All profiles start with deferred wrap off. If a
+program redraws incorrectly, press CTRL+F4 to turn deferred wrap on. Press it
+again to go back to immediate wrap.
+
+In the CYGWIN profile, pressing CTRL+SHIFT+F5 again sends:
+
+```sh
+export LANG=C; export LANGUAGE=en; export TERM=cygwin
+```
+
+Press it at a Linux shell prompt. The first press only switches the profile.
+
+## Special keys
+
+F1-F5, HOME, INS and DEL use the active profile. The profile table above shows
+their sequences.
+
+| Key | Action |
+|---|---|
+| F1-F5 | Active profile's F1-F5 |
+| HOME | Home |
+| INS | Insert |
+| DEL | Delete |
+| Arrows | Cursor keys |
+| SHIFT+F1-F5 | F6-F10 |
+| CTRL+SHIFT+F1/F2 | F11/F12 |
+| CTRL+HOME | CTRL+K |
+| CTRL+INS | CTRL+R |
+
+The client's own commands:
+
+| Key | Action |
+|---|---|
+| CTRL+F1 | Unused, the ROM has no file transfer |
+| CTRL+F2 | Echo on/off |
+| CTRL+F3 | CR/CR-LF |
+| CTRL+F4 | Deferred wrap on/off |
+| CTRL+F5 | Disconnect and return to the menu |
+| CTRL+SHIFT+F3 | BBS ANSI profile |
+| CTRL+SHIFT+F4 | BBS XTERM profile |
+| CTRL+SHIFT+F5 | Select CYGWIN; sends the setup line when active |
+
+HOME requires a keyboard with a HOME key. All other keys and CTRL combinations
+are sent unchanged. End, Page Up and Page Down are not bound.
 
 ***KNOWN ISSUES***
 

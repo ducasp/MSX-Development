@@ -3,16 +3,16 @@ CC = sdcc
 INCDIR = ../fusion-c/header
 LIBDIR = ../fusion-c/lib
 BUILDDIR = build
-IHXFILE = $(BUILDDIR)/TELNET.IHX
+IHXFILE = $(BUILDDIR)/chkssh.ihx
 
 SRC = $(wildcard src/*.c)
 OBJ = $(SRC:.c=.rel)
 TMPFILES =	$(SRC:.c=.asm) \
 		$(SRC:.c=.sym) \
 		$(SRC:.c=.lst) \
-		$(BUILDDIR)/TELNET.lk \
-		$(BUILDDIR)/TELNET.map \
-		$(BUILDDIR)/TELNET.noi \
+		$(BUILDDIR)/chkssh.lk \
+		$(BUILDDIR)/chkssh.map \
+		$(BUILDDIR)/chkssh.noi \
 		$(IHXFILE)
 
 CRT0 = ../fusion-c/include/crt0_msxdos_advanced.rel
@@ -21,9 +21,12 @@ CFLAGS = --out-fmt-ihx --no-std-crt0 -mz80 --opt-code-speed \
 	 --verbose --code-loc 0x180 --data-loc 0x0 --disable-warning 196 \
 	 --allow-unsafe-read
 
-LIBS = $(LIBDIR)/msx2ansi.lib \
-       $(LIBDIR)/asm.lib \
-       $(LIBDIR)/fusion.lib
+LIBS = $(LIBDIR)/fusion.lib \
+       $(LIBDIR)/asm.lib
+
+# Set this to the extracted old-ABI helpers when building with SDCC 4.1.0,
+# for example: make HELPER_RELS="_itoa.rel _ltoa.rel"
+HELPER_RELS ?=
 
 %.rel:  %.c
 	@echo
@@ -36,7 +39,7 @@ all:	$(OBJ)
 	@echo
 	@echo Compiling $(IHXFILE)
 	@echo
-	$(CC) -o $(IHXFILE) $(CFLAGS) $(CRT0) $(LIBS) $(OBJ)
+	$(CC) -o $(IHXFILE) $(CFLAGS) $(CRT0) $(LIBS) $(OBJ) $(HELPER_RELS)
 	@echo
 	@echo Converting IHX file to COM
 	@echo
@@ -44,9 +47,13 @@ all:	$(OBJ)
 	@echo
 	@echo =========================================================
 	@echo
-	@echo Done. Check for TELNET.COM in \"$(BUILDDIR)\" directory
+	@echo Done. Check for CHKSSH.COM in \"$(BUILDDIR)\" directory
 	@echo
+
+# SDCC 4.1.0 with Fusion-C also needs the old-ABI _itoa.rel and _ltoa.rel.
+# Extract them from the modified z80.lib and add them to the link, or use
+# BUILD_CHKSSH_410.PS1 on Windows. See BUILDINSTRUCTIONS.MD.
 
 .PHONY: clean
 clean:
-	rm -f $(OBJ) $(TMPFILES) $(BUILDDIR)/TELNET.COM
+	rm -f $(OBJ) $(TMPFILES) $(BUILDDIR)/chkssh.com

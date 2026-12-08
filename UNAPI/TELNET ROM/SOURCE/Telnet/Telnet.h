@@ -2,7 +2,7 @@
 --
 -- telnet.h
 --   Simple TELNET client using UNAPI for MSX.
---   Revision 2.00 for ROM
+--   Revision 2.02 for ROM
 --
 -- Copyright (c) 2019-2026 Oduvaldo Pavan Junior ( ducasp@gmail.com )
 -- All rights reserved.
@@ -94,16 +94,22 @@ const unsigned char ucCrLf[3]="\r\n"; //auxiliary
 const char ucKey_Home[] = "\x1b[1~";
 const char ucKey_Insert[] = "\x1b[2~";
 const char ucKey_Delete[] = "\x1b[3~";
+// BBS ANSI and BBS XTERM profile variants
+const char ucKey_HomeAnsi[] = "\x1b[H";
+const char ucKey_HomeXterm[] = "\x1bOH";
+const char ucKey_InsertAnsi[] = "\x1b[@";
 // CTRL+SHIFT+F1/F2 are F11/F12; the BIOS generates F6/F7 from FNKSTR
 const char ucKey_F11[] = "\x1b[23~";
 const char ucKey_F12[] = "\x1b[24~";
+// Sent when CTRL+SHIFT+F5 is pressed while already in the CYGWIN profile
+const char ucCygwinSetup[] = "export LANG=C; export LANGUAGE=en; export TERM=cygwin\r";
 // What F1-F10 send, as in the Linux console. They go into FNKSTR, so the
 // BIOS puts them in the key buffer, and SHIFT+F1-F5 give F6-F10 as on any MSX.
 const char ucFnKeySeq[10][6] = {"\x1b[[A", "\x1b[[B", "\x1b[[C", "\x1b[[D", "\x1b[[E",
                                 "\x1b[17~", "\x1b[18~", "\x1b[19~", "\x1b[20~", "\x1b[21~"};
 
 //Versions
-const char ucSWInfoANSI[] = "\x1b[31m> MSX UNAPI TELNET ROM Client v2.00 <\r\n (c) 2026 Oduvaldo Pavan Junior - ducasp@gmail.com\x1b[0m\r\n\r\nWhile connected press:\r\nCTRL+F2 - Change echo settings\r\nCTRL+F3 - Toggle Cr or Cr/Lf\r\nCTRL+F4 - Toggle deferred/immediate wrap\r\nCTRL+F5 - Disconnect and return to main menu\r\n\r\n";
+const char ucSWInfoANSI[] = "\x1b[31m> MSX UNAPI TELNET ROM Client v2.02 <\r\n (c) 2026 Oduvaldo Pavan Junior - ducasp@gmail.com\x1b[0m\r\n\r\nWhile connected press:\r\nCTRL+F2 - Change echo settings\r\nCTRL+F3 - Toggle Cr or Cr/Lf\r\nCTRL+F4 - Toggle deferred/immediate wrap\r\nCTRL+F5 - Disconnect and return to main menu\r\n\r\n";
 const char ucOptionMenu[] = "1 - Connect to HispaMSX BBS\r\n2 - Connect to Sotano MSX BBS\r\n3 - Connect to Terra Brasilis BBS\r\n4 - Enter server name and port to connect to\r\n\r\n";
 
 // Leave this here and do not allocate anything not constant before this, so SDCC will allocate
@@ -116,11 +122,18 @@ unsigned char ucCursor_Down[4];
 unsigned char ucCursor_Forward[4];
 unsigned char ucCursor_Backward[4];
 
+// Terminal profiles
+#define PROFILE_ANSI   0
+#define PROFILE_XTERM  1
+#define PROFILE_CYGWIN 2
+
 //Our Flags
 unsigned char ucEcho; //Echo On?
 unsigned char ucState; //State of Telnet Data Parser
 unsigned char ucCmdCounter; //If there is a TELNET command in progress, its size
 unsigned char ucConnNumber; //hold the connection number received by UnapiHelper
+unsigned char ucProfile; //Active terminal profile
+unsigned char ucWrapMode; //1 = deferred wrap, 0 = immediate wrap
 
 //For data receive parsing
 unsigned char ucRcvData[128];
@@ -146,4 +159,7 @@ void ParseTelnetData(void);
 void SendCursorPosition(unsigned int uiCursorPosition) __z88dk_fastcall;
 void SendKey(unsigned char ucKey, unsigned char ucUseCrLf);
 unsigned char MatchFnKey(unsigned char ucLen, unsigned char *ucSeqLen);
+void SetProfile(unsigned char ucNewProfile);
+void SendProfileFnKey(unsigned char ucKey);
+void SendCygwinSetup(void);
 #endif // _TELNET_HEADER_INCLUDED

@@ -40,13 +40,10 @@ CHKSSH MYKEY.PUB p
 
 ## COMPILATION NOTES
 
-Requires SDCC, Fusion-C library and Konamiman's ASM.LIB.
-
-Set the paths in the Makefile to point to your Fusion-C installation, then run:
-
-```
-make
-```
+The tested build uses SDCC 4.1.0 and the old Fusion-C ABI. See
+BUILDINSTRUCTIONS.MD and run BUILD_CHKSSH_410.PS1 on Windows. Do not use SDCC
+4.5 with the current Fusion-C/ASMLIB libraries. CHKSSH only needs Fusion-C and
+Konamiman's ASM.LIB; MSX2ANSI is not used.
 
 ## LICENSE
 

@@ -43,13 +43,11 @@
 const unsigned char ucCrLf[3]="\r\n"; //auxiliary
 
 //Instructions
-const char ucUsage[] = "Usage: ssh <server[:port]> [a] [b] [k] [n] [u] [p] [o] [r] [c]\r\n\r\n"
+const char ucUsage[] = "Usage: ssh <server[:port]> [a] [b] [k] [p] [o] [r] [c]\r\n\r\n"
                        "<server[:port]>: 192.168.0.1:22\r\n\r\n"
                        "a: anonymous connection\r\n"
                        "b: disable blink support for faster rendering\r\n"
                        "k: keyboard interactive authentication\r\n"
-                       "n: enable non-ANSI escape sequence filtering (off by default)\r\n"
-                       "u: disable UTF-8 to CP437 translation (on by default)\r\n"
                        "p: public key authentication\r\n"
                        "o: turns off ANSI rendering and use MSX-DOS text rendering\r\n"
                        "r: if file transfer fails try using this, some BBSs misbehave on file transfers\r\n"
@@ -65,9 +63,15 @@ const char ucCursor_Backward[] = "\x1b[D";
 const char ucKey_Home[] = "\x1b[1~";
 const char ucKey_Insert[] = "\x1b[2~";
 const char ucKey_Delete[] = "\x1b[3~";
+// BBS ANSI and BBS XTERM profile variants
+const char ucKey_HomeAnsi[] = "\x1b[H";
+const char ucKey_HomeXterm[] = "\x1bOH";
+const char ucKey_InsertAnsi[] = "\x1b[@";
 // CTRL+SHIFT+F1/F2 are F11/F12; the BIOS generates F6/F7 from FNKSTR
 const char ucKey_F11[] = "\x1b[23~";
 const char ucKey_F12[] = "\x1b[24~";
+// Sent when CTRL+SHIFT+F5 is pressed while already in the CYGWIN profile
+const char ucCygwinSetup[] = "export LANG=C; export LANGUAGE=en; export TERM=cygwin\r";
 // What F1-F10 send, as in the Linux console. They go into FNKSTR, so the
 // BIOS puts them in the key buffer, and SHIFT+F1-F5 give F6-F10 as on any MSX.
 const char ucFnKeySeq[10][6] = {"\x1b[[A", "\x1b[[B", "\x1b[[C", "\x1b[[D", "\x1b[[E",
@@ -84,12 +88,19 @@ __at 0xC600 unsigned char ucPwd[512]; //will hold the password
 __at 0xC900 unsigned char ucServer[128]; //will hold the name of the server we will connect
 __at 0xCA00 unsigned char ucPort[6]; //will hold the port that the server accepts connections
 char chTextLine[128];
+// Terminal profiles
+#define PROFILE_ANSI   0
+#define PROFILE_XTERM  1
+#define PROFILE_CYGWIN 2
+
 //Our Flags
 unsigned char ucEcho; //Echo On?
 unsigned char ucStandardDataTransfer;
 unsigned char ucPubKey; //Using public key authentication?
 unsigned char ucAnsi; //Using ANSI rendering?
 unsigned char ucBlink; //Blink support on?
+unsigned char ucProfile; //Active terminal profile
+unsigned char ucWrapMode; //1 = deferred wrap, 0 = immediate wrap
 unsigned char ucCP437; //Using custom CP437 if MSX1?
 unsigned char ucEnterHit; //user has input enter?
 unsigned char ucWidth40; //Detected 40 Columns or less?
@@ -243,7 +254,10 @@ const char ucCP437Font[] = {
 
 unsigned int uiGetSize;
 Z80_registers regs; //auxiliary structure for asm function calling
-unsigned int IsValidInput (char**argv, int argc, unsigned char *ucServer, unsigned char *ucPort, unsigned char *ucAnsiOption, unsigned char *ucMSX1CustomFont, unsigned char *ucAnonymous, unsigned char *ucFilter, unsigned char *ucUtf8ToCp437, unsigned char *ucInteractive, unsigned char *ucPubKeyAuth);
+unsigned int IsValidInput (char**argv, int argc, unsigned char *ucServer, unsigned char *ucPort, unsigned char *ucAnsiOption, unsigned char *ucMSX1CustomFont, unsigned char *ucAnonymous, unsigned char *ucInteractive, unsigned char *ucPubKeyAuth);
 void SendCursorPosition(unsigned int uiCursorPosition) __z88dk_fastcall;
 void SendKey(unsigned char ucKey, unsigned char ucUseCrLf);
 unsigned char MatchFnKey(unsigned char ucLen, unsigned char *ucSeqLen);
+void SetProfile(unsigned char ucNewProfile);
+void SendProfileFnKey(unsigned char ucKey);
+void SendCygwinSetup(void);

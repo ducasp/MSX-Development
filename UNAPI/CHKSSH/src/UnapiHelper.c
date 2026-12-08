@@ -49,10 +49,11 @@ char chHelperString[128];
 unsigned char InitializeSSH ()
 {
     unsigned char uchRet = 0;
-    uint uiSpecVersion;
     byte btReadChar;
     byte btVersionMain;
     byte btVersionSec;
+    byte btSpecMain;
+    byte btSpecSec;
     uint uiNameAddress;
     int i;
 
@@ -72,8 +73,9 @@ unsigned char InitializeSSH ()
         UnapiCall(&helperCodeBlock, UNAPI_GET_INFO, &helperRegs, REGS_NONE, REGS_MAIN);
         btVersionMain = helperRegs.Bytes.B;
         btVersionSec = helperRegs.Bytes.C;
+        btSpecMain = helperRegs.Bytes.D;
+        btSpecSec = helperRegs.Bytes.E;
         uiNameAddress = helperRegs.UWords.HL;
-        uiSpecVersion = helperRegs.UWords.DE;   //Also, save specification version implemented
 
         while(1) {
             btReadChar = UnapiRead(&helperCodeBlock, uiNameAddress);
@@ -83,7 +85,7 @@ unsigned char InitializeSSH ()
             printf("%c",btReadChar);
             uiNameAddress++;
         }
-        printf(" v%u.%u\r\n", btVersionMain, btVersionSec);
+        printf(" v%u.%u (API spec %u.%u)\r\n", btVersionMain, btVersionSec, btSpecMain, btSpecSec);
     }
 
     return uchRet;
@@ -124,8 +126,11 @@ unsigned char ImportKey(unsigned char *filename)
 {
     unsigned char ucError = 0;
     unsigned char ucLastBlock = 0;
+    unsigned char ucLookahead = 0;
+    unsigned char ucHaveLookahead = 0;
     unsigned int uiBytesRead;
     unsigned int uiChunkSize;
+    unsigned int uiTotalRead = 0;
     int iFile;
 
     // Get implementation's max transfer size silently
@@ -146,11 +151,36 @@ unsigned char ImportKey(unsigned char *filename)
         return 1;
     }
 
-    do {
-        uiBytesRead = MyRead(iFile, ucTransferBuffer, uiChunkSize);
-        if (uiBytesRead == 0) break;
+    for (;;)
+    {
+        if (ucHaveLookahead)
+        {
+            ucTransferBuffer[0] = ucLookahead;
+            uiBytesRead = 1;
+            if (uiChunkSize > 1)
+                uiBytesRead += MyRead(iFile, &ucTransferBuffer[1], uiChunkSize - 1);
+            ucHaveLookahead = 0;
+        }
+        else
+        {
+            uiBytesRead = MyRead(iFile, ucTransferBuffer, uiChunkSize);
+        }
 
-        ucLastBlock = (uiBytesRead < uiChunkSize) ? 1 : 0;
+        if (uiBytesRead == 0)
+            break;
+
+        ucLastBlock = 0;
+        if (uiBytesRead < uiChunkSize)
+            ucLastBlock = 1;
+        else
+        {
+            // Peek one byte ahead so a file that is an exact multiple of the
+            // chunk size still gets its final chunk marked as the last block.
+            if (MyRead(iFile, &ucLookahead, 1) == 0)
+                ucLastBlock = 1;
+            else
+                ucHaveLookahead = 1;
+        }
 
         helperRegs.Bytes.C = ucLastBlock;
         helperRegs.UWords.DE = (unsigned int)ucTransferBuffer;
@@ -159,15 +189,36 @@ unsigned char ImportKey(unsigned char *filename)
 
         if (helperRegs.Bytes.A != ERR_OK)
         {
-            printf("Error %d importing key\r\n", helperRegs.Bytes.A);
+            if (helperRegs.Bytes.A == ERR_NOT_IMP)
+                printf("Key import not implemented\r\n");
+            else if (helperRegs.Bytes.A == SSH_ERR_KEY_INV_DATA)
+                printf("Invalid or unsupported private key\r\n");
+            else if (helperRegs.Bytes.A == ERR_BUFFER)
+                printf("Key too large for implementation\r\n");
+            else
+                printf("Error %u importing key\r\n", helperRegs.Bytes.A);
             ucError = 1;
             break;
         }
-    } while (!ucLastBlock);
+
+        uiTotalRead += uiBytesRead;
+
+        if (ucLastBlock)
+            break;
+    }
 
     Close(iFile);
 
-    if (!ucError) printf("Key imported successfully\r\n");
+    if (!ucError)
+    {
+        if (uiTotalRead == 0)
+        {
+            printf("Error: key file is empty\r\n");
+            ucError = 1;
+        }
+        else
+            printf("Key imported successfully\r\n");
+    }
     return ucError;
 }
 
@@ -180,7 +231,7 @@ unsigned char ExportKey(unsigned char *filename, unsigned char ucWhat)
 
     printf("Exporting %s key to: %s\r\n", (ucWhat == 0) ? "private" : "public", filename);
 
-    iFile = Open((char*)filename, O_CREAT);
+    iFile = Create((char*)filename);
     if (iFile == -1)
     {
         printf("Could not create file\r\n");
@@ -195,7 +246,12 @@ unsigned char ExportKey(unsigned char *filename, unsigned char ucWhat)
 
         if (helperRegs.Bytes.A != ERR_OK)
         {
-            printf("Error %d exporting key\r\n", helperRegs.Bytes.A);
+            if (helperRegs.Bytes.A == ERR_NOT_IMP)
+                printf("Key export not implemented\r\n");
+            else if (helperRegs.Bytes.A == SSH_ERR_NO_KEY)
+                printf("No key pair stored\r\n");
+            else
+                printf("Error %u exporting key\r\n", helperRegs.Bytes.A);
             ucError = 1;
             break;
         }
@@ -204,7 +260,14 @@ unsigned char ExportKey(unsigned char *filename, unsigned char ucWhat)
         ucLastBlock = helperRegs.Bytes.H & 0x01;
 
         if (uiBytesWritten > 0)
-            Write(iFile, ucTransferBuffer, uiBytesWritten);
+        {
+            if (Write(iFile, ucTransferBuffer, uiBytesWritten) != (int)uiBytesWritten)
+            {
+                printf("Error writing key file\r\n");
+                ucError = 1;
+                break;
+            }
+        }
     } while (!ucLastBlock);
 
     Close(iFile);
@@ -261,20 +324,15 @@ unsigned char GetCapabilities ()
         else
             printf("Does not support keyboard-interactive authentication\r\n");
 
-        if(helperRegs.Bytes.H&0x10)
-            printf("Supports non ANSI escape code filtering\r\n");
-        else
-            printf("Does not support non ANSI escape code filtering\r\n");
-
         if(helperRegs.Bytes.H&0x20)
             printf("Supports host key verification\r\n");
         else
             printf("Does not support host key verification\r\n");
 
         if(helperRegs.Bytes.H&0x40)
-            printf("Supports key import/export\r\n\n");
+            printf("Supports key import/export\r\n");
         else
-            printf("Does not support key import/export\r\n\n");
+            printf("Does not support key import/export\r\n");
 
         if(helperRegs.Bytes.H&0x4)
         {
@@ -311,30 +369,30 @@ unsigned char GetCapabilities ()
         switch (helperRegs.Bytes.D)
         {
             case 0:
-                printf("Terminal Type set to VT-52\r\n");
+                printf("Terminal type for next PTY connection: VT-52\r\n");
             break;
             case 1:
-                printf("Terminal Type set to ANSI(16 Colors)\r\n");
+                printf("Terminal type for next PTY connection: ANSI (16 colors)\r\n");
             break;
             case 2:
-                printf("Terminal Type set to xterm\r\n");
+                printf("Terminal type for next PTY connection: xterm\r\n");
             break;
             default:
-                printf("Terminal Type %d unknown\r\n",helperRegs.Bytes.D);
+                printf("Terminal type for next PTY connection: unknown (%u)\r\n", helperRegs.Bytes.D);
             break;
         }
     }
     else
-        printf("Error %d trying to get terminal type currently set...\r\n", helperRegs.Bytes.A);
+        printf("Error %u getting terminal type\r\n", helperRegs.Bytes.A);
 
     helperRegs.Bytes.C = 0;
     UnapiCall(&helperCodeBlock, SSH_WIN_SIZE, &helperRegs, REGS_MAIN, REGS_MAIN);
     if (helperRegs.Bytes.A == ERR_OK)
     {
-        printf("Window Size: %d X %d\r\n\n",helperRegs.Bytes.L,helperRegs.Bytes.H);
+        printf("Window size for next PTY connection: %u columns x %u rows\r\n\n", helperRegs.Bytes.L, helperRegs.Bytes.H);
     }
     else
-        printf("Error %d trying to get terminal window size set...\r\n");
+        printf("Error %u getting window size\r\n", helperRegs.Bytes.A);
 
     return 0;
 }
