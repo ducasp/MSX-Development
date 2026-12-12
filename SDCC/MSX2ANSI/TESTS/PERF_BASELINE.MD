@@ -93,3 +93,49 @@ than double the blink cost, as expected from the extra CPU-side work.
 - ANSDMP version: blink build (12,038 bytes)
 - Notes: earlier P01-P04 run had a uniform +4-tick delta; current TurboR and
   MSX2+ values are in the machine comparison table above
+
+## Decoration build (2026-12-11)
+
+Build: `ANSDMP.COM` 13,639 bytes, SHA-256
+`0A4CB4858CE1E044F4DFE77C1F2DF07ADE33DEE6B93B94D43D9977D7651852B2`.
+This is the underline/strike-through build with SGR 4/9/21/24/29 and the
+decorated blink page fix. The current 13,643-byte build
+(`F07C4D08B70D67102AF26EC7454A7CFB660421C9CDE5FD67629BB533332D5F8C`) only
+moves the `TextDecor` clear ahead of `AnsiInit`'s first render, outside the
+timed render loop; the measured values below are unchanged.
+
+`P06UL` and `P07ULBLK` (the 8.3 name for underline+blink) are generated from
+`P04ART` and `P05BLINK` by adding SGR 4 to every line. The pre-decoration
+build ignored SGR 4, so its P06/P07 cost is the same as P04/P05; those values
+are shown as the "before" column.
+
+Each test was run once per machine. Deltas within a few ticks are run-to-run
+variance; P05 on MSX2+ was +36 ticks (about 1.1%) and was not rerun.
+
+| File | TurboR before | TurboR after | MSX2+ before | MSX2+ after |
+|---|---:|---:|---:|---:|
+| `P01ART.ANS` | 67 | 64 | 163 | 163 |
+| `P02SCRL.ANS` | 532 | 524 | 1159 | 1162 |
+| `P03CMD.ANS` | 1082 | 1080 | 1790 | 1796 |
+| `P04ART.ANS` | 681 | 678 | 1316 | 1313 |
+| `P05BLINK.ANS` | 1505 | 1499 | 3225 | 3261 |
+| `P06UL.ANS` | 681* | 787 | 1316* | 1593 |
+| `P07ULBLK.ANS` | 1505* | 1532 | 3225* | 3395 |
+
+\* Derived: the previous build ignored SGR 4, so P06/P07 matched P04/P05.
+
+Decoration overhead on static art is **+16% on TurboR** and **+21% on MSX2+**
+(P06 vs P04). With blink already active, the extra decoration is much smaller:
+**+2.2% on TurboR** and **+4.1% on MSX2+** (P07 vs P05), because the blink path
+already rebuilds and sends the colour buffer for every cell.
+
+## Decoration run metadata
+
+- Date: 2026-12-11
+- Library: MSX2ANSI underline/strike-through build (uncommitted)
+- ANSDMP: measured with the 13,639-byte build (SHA-256 above); current
+  13,643-byte build has the same render path
+- Machines: openMSX `Panasonic_FS-A1GT` (TurboR) and `National_FS-5000F2`
+  (MSX2+), default machine speeds
+- MSX-DOS: 2.30; ANSI art rendered in screen 7 at 80x25
+- Notes: one run per test per machine; no anomalous value was rerun

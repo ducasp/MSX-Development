@@ -1,0 +1,2 @@
+[2J[H[?25l[37mT25UL - UNDERLINE[0m
+[2;1HSGR 4 / 24, spaces, colour and reverse[3;1H[4mUNDERLINE SAMPLE[24m  normal[4;1H[4mON[24m OFF  [4mSPACES:        [0m[5;1H[31;4mRED UNDERLINE[0m  [32;4mGREEN[0m[6;1H[7;4mREVERSE UNDERLINE[0m  [1;4mBOLD UNDERLINE[0m[7;1H[4mASCII: ABC xyz 0123[0m[9;1H[4m-STRUCK?NO-[0m  plain[11;1HUnderlines must sit on font row 8 (1-based), not the gap.

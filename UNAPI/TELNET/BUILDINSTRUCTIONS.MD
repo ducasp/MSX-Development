@@ -14,9 +14,9 @@ My setup to build is:
   nested IFs and end-up causing errors with this code)
 - CodeBlocks as Dev GUI
 
-**SDCC 4.1.0 (recommended for TELNET v2.02):**
+**SDCC 4.1.0 (recommended for TELNET v2.03):**
 
-TELNET v2.02 with Fusion-C is built with SDCC 4.1.0, which still uses the old
+TELNET v2.03 with Fusion-C is built with SDCC 4.1.0, which still uses the old
 calling convention. Install it side by side, for example in `C:\SDCC\4.1.0`;
 do not replace the SDCC 4.5 installation used by ANSDMP and the other tools.
 

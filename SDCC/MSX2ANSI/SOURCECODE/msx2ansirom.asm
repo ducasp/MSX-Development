@@ -1,10 +1,11 @@
-; MSX2ANSI ANSI V9938 Library v.1.8 for ROM
+; MSX2ANSI ANSI V9938 Library v.1.10 for ROM
 ;
 ; ROM variant: AnsiInit copies the library RAM data block to 0xC002.
-; Reserve 390 bytes at 0xC002. The current block is 381 bytes and ends at 0xC17E.
-; BlinkEnabled is at 0xC17F, outside the copied block, so call EnableBlink before
-; AnsiInit to set it. If it is never called, the value is not initialized and
-; the library does not guarantee blink on or off.
+; Reserve 410 bytes at 0xC002 (0xC002-0xC19B), rounded up from the 403-byte
+; requirement. The copied block is 381 bytes and ends at 0xC17E. Fixed bytes
+; follow: BlinkEnabled 0xC17F, ACS 0xC180-0xC183, wrap 0xC184-0xC185,
+; scroll/tabs 0xC186-0xC193, TextDecor 0xC194. Call EnableBlink before AnsiInit
+; to set blink; the copied block does not overwrite 0xC17F.
 ;
 ; Original Code by Tobias Keizer (ANSI-DRV.BIN)
 ; Tobias has made this great piece of code and most of what is in it has been
@@ -25,6 +26,13 @@
 ;
 ; Changelog:
 ;
+; v1.10 (2026-12):
+; - SGR 4/24 underline, SGR 21 double underline, SGR 9/29 strike-through
+; - Decorations apply to glyphs and spaces; decorated glyph rows use 0xFC
+; - Blink plus decoration: line is on the glyph page and absent from the
+;   blink-off page, including decorated spaces
+; - TextDecor fixed at 0xC194; reserve 410 bytes at 0xC002
+;
 ; v1.8 (2026-11):
 ; - ANSI_S enlarged to 32 bytes; hard bounds check; PRM 16 bytes; PST zeroed
 ; - Empty parameter fields, 0 defaults, >3 digit saturation, screen-bound clamps
@@ -35,9 +43,11 @@
 ; - SGR 90-97 and 100-107 select bright palette entries 8-15
 ; - SGR 5/6/25 blink uses page 0/1 alternation and a full shadow page
 ; - EnableBlink and AnsiSetBlink set blink mode; call before AnsiInit
-; - ROM variant: 381-byte RAM block at 0xC002; reserve 390 bytes; blink mode at 0xC17F
+; - ROM variant: 381-byte RAM block at 0xC002; reserve 410 bytes; blink mode at 0xC17F
 ; - ?25l/?25h cursor visibility; OSC/DCS/APC/PM payloads are consumed
 ; - SGR 7/27 color changes use the logical foreground/background
+; - TERM=linux: DECSTBM scroll regions, region-aware LF/RI/IL/DL/SU/SD
+; - CSI ?7h/?7l auto-wrap; custom tab stops via CSI g and ESC H
 ;
 ; v1.7 for ROM:
 ; OPJ - Move library ram data to a fixed address 0xC002 so it works for ROM
@@ -137,14 +147,22 @@
 
 	.area _CODE
 
-; ACS charset state. These live outside the copied data block, but inside
-; the 390-byte reservation at 0xC002-0xC187. AnsiInit clears them.
+; ACS charset state, wrap/scroll/tab state and TextDecor live outside the
+; copied data block, but inside the 410-byte reservation at 0xC002-0xC19B.
+; AnsiInit clears them.
 ACSG0		.equ	#0xC180
 ACSG1		.equ	#0xC181
 ACSShift	.equ	#0xC182
 ACSActive	.equ	#0xC183
 WrapPending	.equ	#0xC184
 WrapMode	.equ	#0xC185
+; Text decorations: bit 0 underline, bit 1 double underline, bit 2 strike-through.
+TextDecor	.equ	#0xC194
+ScrollTop	.equ	#0xC186
+ScrollBottom	.equ	#0xC187
+AutoWrap	.equ	#0xC188
+CustomTabs	.equ	#0xC189
+TabStops	.equ	#0xC18A
 
 
 ;
@@ -169,6 +187,8 @@ _AnsiInit::
 	LD	DE,#0XC002
 	LD	HL,#OrgAddress
 	LDIR
+	XOR	A
+	LD	(#TextDecor),A		; Clear decorations before any rendering
 	; The renderer indexes ColorTable with a low-byte ADD; the 4-byte table
 	; must not cross a 256-byte page. Fail fast if a layout change breaks it.
 	LD	A,#0xC002 + #ColorTable - #OrgAddress
@@ -187,9 +207,19 @@ AnsiInit.ColorTableOK:
 	LD	(#ACSG1),A
 	LD	(#ACSShift),A
 	LD	(#ACSActive),A
+	LD	(#TextDecor),A
 	LD	(#WrapPending),A
 	INC	A
 	LD	(#WrapMode),A
+	XOR	A
+	LD	(#ScrollTop),A
+	LD	A,#24
+	LD	(#ScrollBottom),A
+	LD	A,#01
+	LD	(#AutoWrap),A
+	XOR	A
+	LD	(#CustomTabs),A
+	CALL	ResetTabStops
 	POP	IY
 	POP	IX						; Restore IX, IY so C won't have issues
 	RET
@@ -220,6 +250,108 @@ _AnsiSetWrapMode::
 	LD	A,#0x01
 AnsiSetWrapMode.Store:
 	LD	(#WrapMode),A
+	RET
+
+
+; AnsiSetCustomTabs - L: 0 = fixed 8-column tabs, any other value = custom tabs
+;
+; void AnsiSetCustomTabs(unsigned char ucEnable) __z88dk_fastcall
+;
+; Call this after AnsiInit. Enabling resets the tab table to every 8 columns.
+_AnsiSetCustomTabs::
+	LD	A,L
+	OR	A
+	JR	Z,AnsiSetCustomTabs.Off
+	LD	A,#01
+	LD	(#CustomTabs),A
+	CALL	ResetTabStops
+	RET
+AnsiSetCustomTabs.Off:
+	XOR	A
+	LD	(#CustomTabs),A
+	RET
+
+
+; Fill TabStops with the default tab every 8 columns.
+ResetTabStops:
+	LD	HL,#TabStops
+	LD	B,#10
+	XOR	A
+ResetTabStops.Clear:
+	LD	(HL),A
+	INC	HL
+	DJNZ	ResetTabStops.Clear
+	LD	HL,#TabStops+1
+	LD	B,#9
+	LD	A,#0x01
+ResetTabStops.Set:
+	LD	(HL),A
+	INC	HL
+	DJNZ	ResetTabStops.Set
+	RET
+
+
+; A = column. Returns A = bit mask for that column and HL = TabStops byte.
+TabAddressMask:
+	LD	B,A
+	AND	#0x07
+	LD	E,A
+	LD	A,B
+	RRCA
+	RRCA
+	RRCA
+	AND	#0x0F
+	LD	HL,#TabStops
+	ADD	A,L
+	LD	L,A
+	JR	NC,TabAddressMask.NoCarry
+	INC	H
+TabAddressMask.NoCarry:
+	LD	A,E
+	LD	DE,#TabBit
+	ADD	A,E
+	LD	E,A
+	JR	NC,TabAddressMask.NoCarry2
+	INC	D
+TabAddressMask.NoCarry2:
+	LD	A,(DE)
+	RET
+
+
+; A = column. Z flag set if no tab stop at that column.
+TestTabAt:
+	CALL	TabAddressMask
+	AND	(HL)
+	RET
+
+
+; Set a tab stop at the current cursor column.
+SetTabAtCursor:
+	LD	A,(#0XC002 + #CursorCol - #OrgAddress)
+	CALL	TabAddressMask
+	OR	(HL)
+	LD	(HL),A
+	RET
+
+
+; Clear the tab stop at the current cursor column.
+ClearTabAtCursor:
+	LD	A,(#0XC002 + #CursorCol - #OrgAddress)
+	CALL	TabAddressMask
+	CPL
+	AND	(HL)
+	LD	(HL),A
+	RET
+
+
+ClearAllTabs:
+	LD	HL,#TabStops
+	LD	B,#10
+	XOR	A
+ClearAllTabs.Loop:
+	LD	(HL),A
+	INC	HL
+	DJNZ	ClearAllTabs.Loop
 	RET
 
 
@@ -703,7 +835,7 @@ EscapeCode:
 	CP	#'D'
 	JP	Z,VT52_LE
 	CP	#'H'
-	JP	Z,VT52_HOME
+	JP	Z,EscapeCode.H
 	CP	#'7'
 	JP	Z,VT100_SCP
 	CP	#'8'
@@ -774,6 +906,12 @@ EscapeCode.G1_OFF:
 	XOR	A
 	LD	(#ACSActive),A
 	JR	EscapeCode.DONE
+EscapeCode.H:
+	LD	A,(#CustomTabs)
+	OR	A
+	JP	Z,VT52_HOME
+	CALL	SetTabAtCursor
+	JP	EscapeCode.DONE
 
 
 Parameters:
@@ -783,19 +921,42 @@ Parameters:
 	JR	NZ,Parameters.NormalParse
 	INC	HL
 	LD	A,(HL)
+	CP	#'7'
+	JR	Z,Parameters.PRIVATE.AUTOWRAP
 	CP	#'2'
-	JR	NZ,Parameters.SKIP
+	JP	NZ,Parameters.SKIP
 	INC	HL
 	LD	A,(HL)
 	CP	#'5'
-	JR	NZ,Parameters.SKIP
+	JP	NZ,Parameters.SKIP
 	INC	HL
 	LD	A,(HL)
 	CP	#'l'
 	JR	Z,Parameters.PRIVATE.OFF
 	CP	#'h'
 	JR	Z,Parameters.PRIVATE.ON
-	JR	Parameters.SKIP
+	JP	Parameters.SKIP
+Parameters.PRIVATE.AUTOWRAP:
+	INC	HL
+	LD	A,(HL)
+	CP	#'l'
+	JR	Z,Parameters.PRIVATE.AUTOWRAP.OFF
+	CP	#'h'
+	JR	Z,Parameters.PRIVATE.AUTOWRAP.ON
+	JP	Parameters.SKIP
+Parameters.PRIVATE.AUTOWRAP.OFF:
+	INC	HL
+	LD	(#0XC002 + #EndAddress - #OrgAddress),HL
+	XOR	A
+	LD	(#AutoWrap),A
+	LD	(#WrapPending),A
+	JP	Parameters.ERR
+Parameters.PRIVATE.AUTOWRAP.ON:
+	INC	HL
+	LD	(#0XC002 + #EndAddress - #OrgAddress),HL
+	LD	A,#0x01
+	LD	(#AutoWrap),A
+	JP	Parameters.ERR
 Parameters.PRIVATE.OFF:
 	INC	HL
 	LD	(#0XC002 + #EndAddress - #OrgAddress),HL
@@ -1008,6 +1169,10 @@ Parameters.SETOMT:
 	JP	Z,ANSI_SU
 	CP	#'T'
 	JP	Z,ANSI_SD
+	CP	#'r'
+	JP	Z,ANSI_DECSTBM
+	CP	#'g'
+	JP	Z,ANSI_TBC
 	CP	#'@'
 	JP	Z,ANSI_ICH
 	JP	Parameters.ERR
@@ -1045,6 +1210,11 @@ Parameters.D1TAB:
 	.db	#'@',#'A',#'B',#'C',#'D',#'G',#'H',#'I'
 	.db	#'L',#'M',#'P',#'R',#'S',#'T',#'X',#'Z'
 	.db	#'b',#'d',#'e',#'f',#0
+
+TabBit:
+	.db	#0x01,#0x02,#0x04,#0x08,#0x10,#0x20,#0x40,#0x80
+TabClear:
+	.db	#0xFE,#0xFD,#0xFB,#0xF7,#0xEF,#0xDF,#0xBF,#0x7F
 
 
 ; OPJ - Add possibility to current cursor position be sent to a callback function
@@ -1299,6 +1469,86 @@ ANSI_ED.ED2Sub:
 	RET
 
 
+; DECSTBM (CSI Pt;Pb r). Parameters are 1-based; omit/0 uses top 1, bottom 25.
+ANSI_DECSTBM:
+	LD	A,(#0XC002 + #Parameters.PCT - #OrgAddress)
+	OR	A
+	JR	Z,ANSI_DECSTBM.FULL
+	LD	A,(#0XC002 + #Parameters.PRM - #OrgAddress)
+	OR	A
+	JR	NZ,ANSI_DECSTBM.TOP
+	LD	A,#1
+ANSI_DECSTBM.TOP:
+	CP	#26
+	JR	C,ANSI_DECSTBM.TOPOK
+	LD	A,#25
+ANSI_DECSTBM.TOPOK:
+	DEC	A
+	LD	D,A
+	LD	A,(#0XC002 + #Parameters.PCT - #OrgAddress)
+	CP	#2
+	JR	C,ANSI_DECSTBM.BOTTOM_FULL
+	LD	A,(#0XC002 + #Parameters.PRM - #OrgAddress+1)
+	OR	A
+	JR	NZ,ANSI_DECSTBM.BOTTOM
+	LD	A,#25
+ANSI_DECSTBM.BOTTOM:
+	CP	#26
+	JR	C,ANSI_DECSTBM.BOTTOMOK
+	LD	A,#25
+ANSI_DECSTBM.BOTTOMOK:
+	DEC	A
+	LD	E,A
+	JR	ANSI_DECSTBM.SET
+ANSI_DECSTBM.BOTTOM_FULL:
+	LD	E,#24
+ANSI_DECSTBM.SET:
+	LD	A,D
+	CP	E
+	JR	NC,ANSI_DECSTBM.END
+	LD	A,D
+	LD	(#ScrollTop),A
+	LD	A,E
+	LD	(#ScrollBottom),A
+	JR	ANSI_DECSTBM.HOME
+ANSI_DECSTBM.FULL:
+	XOR	A
+	LD	(#ScrollTop),A
+	LD	A,#24
+	LD	(#ScrollBottom),A
+ANSI_DECSTBM.HOME:
+	XOR	A
+	LD	(#0XC002 + #CursorRow - #OrgAddress),A
+	LD	(#0XC002 + #CursorCol - #OrgAddress),A
+	CALL	V9938_SetCursorX
+	CALL	V9938_SetCursorY
+ANSI_DECSTBM.END:
+	JP	Parameters.ERR
+
+
+; TBC (CSI Ps g). Only the custom-tab mode acts on it.
+ANSI_TBC:
+	LD	A,(#CustomTabs)
+	OR	A
+	JR	Z,ANSI_TBC.END
+	LD	A,(#0XC002 + #Parameters.PCT - #OrgAddress)
+	OR	A
+	JR	Z,ANSI_TBC.CURRENT
+	LD	A,(#0XC002 + #Parameters.PRM - #OrgAddress)
+	CP	#3
+	JR	Z,ANSI_TBC.ALL
+	OR	A
+	JR	Z,ANSI_TBC.CURRENT
+	JR	ANSI_TBC.END
+ANSI_TBC.CURRENT:
+	CALL	ClearTabAtCursor
+	JR	ANSI_TBC.END
+ANSI_TBC.ALL:
+	CALL	ClearAllTabs
+ANSI_TBC.END:
+	JP	Parameters.ERR
+
+
 ANSI_EL:						; ANSI Erase in Line
 	LD	A,B
 	OR	A
@@ -1326,44 +1576,71 @@ ANSI_IL.RUN:
 	LD	B,#1
 ANSI_IL.HAVE:
 	LD	A,(#0XC002 + #CursorRow - #OrgAddress)
-	LD	C,A						; Copy Origin C (CursorRow)
-	LD	A,#25
+	LD	C,A						; C = CursorRow
+	LD	A,(#ScrollTop)
+	LD	D,A
+	LD	A,C
+	CP	D
+	JR	C,ANSI_IL.END				; Above the scroll region
+	LD	A,(#ScrollBottom)
+	CP	C
+	JR	C,ANSI_IL.END				; Below the scroll region
+	LD	A,(#ScrollBottom)
+	INC	A
 	SUB	C						; Rows remaining including cursor row
 	CP	B
 	JR	NC,ANSI_IL.CLAMPED
 	LD	B,A						; Clamp count to remaining rows
 ANSI_IL.CLAMPED:
+	; Full-screen scrolling can keep the fast ED0 path.
+	LD	A,(#ScrollTop)
+	OR	A
+	JR	NZ,ANSI_IL.CONTINUE
+	LD	A,(#ScrollBottom)
+	CP	#24
+	JR	NZ,ANSI_IL.CONTINUE
 	LD	A,C
 	ADD	A,B
 	CP	#25
-	JR	C,ANSI_IL.CONTINUE		; If less than 25, mean we need to move data before inserting lines
-	; If number of lines to move reach the end of screen or more, set cursor to first column and Erase Display 0, then return cursor, it is faster
+	JR	C,ANSI_IL.CONTINUE
 	LD	A,(#0XC002 + #CursorCol - #OrgAddress)
-	PUSH	AF					; Save current Cursor Column
-	XOR	A
-	LD	(#0XC002 + #CursorCol - #OrgAddress),A			; For now in first column
-	CALL	V9938_ErDis0Sub		; Make ED0
-	POP	AF						; Restore column
-	LD	(#0XC002 + #CursorCol - #OrgAddress),A			; Back to the right column
-	JP	ANSI_IL.END				; And done
-ANSI_IL.CONTINUE:
-	; Ok, so we will need to move, delete and clear
 	PUSH	AF
-	LD	A,C
+	XOR	A
+	LD	(#0XC002 + #CursorCol - #OrgAddress),A
+	CALL	V9938_ErDis0Sub
+	POP	AF
+	LD	(#0XC002 + #CursorCol - #OrgAddress),A
+	JP	ANSI_IL.END
+ANSI_IL.CONTINUE:
+	; Blink tracking is still full-screen only.
+	LD	A,(#ScrollTop)
+	OR	A
+	JR	NZ,ANSI_IL.COPY
+	LD	A,(#ScrollBottom)
+	CP	#24
+	JR	NZ,ANSI_IL.COPY
 	PUSH	BC
+	LD	A,C
 	CALL	BlinkInsertRows
 	POP	BC
-	POP	AF
-	PUSH	BC					; Save B (how many rows)
-	LD	B,A						; Copy Destination B
-	LD	A,#25					; 	(CursorRow + Rows)
-	SUB	B						; RowsToCopy in A
-								;	(25 - Destination Row)
-	CALL	V9938_CopyBlockYUp	
-	POP	BC						; Load How many Rows
+ANSI_IL.COPY:
+	PUSH	BC					; Save B (count), C (cursor row)
+	LD	A,(#ScrollBottom)
+	INC	A
+	SUB	C
+	SUB	B						; Rows to copy
+	JR	Z,ANSI_IL.CLEAR
+	LD	D,A
+	LD	A,C
+	ADD	A,B
+	LD	B,A						; Destination = CursorRow + Rows
+	LD	A,D
+	CALL	V9938_CopyBlockYUp
+ANSI_IL.CLEAR:
+	POP	BC
+	LD	A,C
 	LD	C,B						; Put Rows in C
-	LD	B,#0					; Indicates to use background color
-	LD	A,(#0XC002 + #CursorRow - #OrgAddress)			; From current cursor row
+	LD	B,#0					; Background color
 	CALL	V9938_ClearBlock
 ANSI_IL.END:
 	LD	HL,(#0XC002 + #EndAddress - #OrgAddress)
@@ -1384,44 +1661,73 @@ ANSI_DL.RUN:
 	LD	B,#1
 ANSI_DL.HAVE:
 	LD	A,(#0XC002 + #CursorRow - #OrgAddress)
-	LD	C,A						; CopyDestination C (CursorRow)
-	LD	A,#25
+	LD	C,A						; C = CursorRow
+	LD	A,(#ScrollTop)
+	LD	D,A
+	LD	A,C
+	CP	D
+	JR	C,ANSI_DL.END				; Above the scroll region
+	LD	A,(#ScrollBottom)
+	CP	C
+	JR	C,ANSI_DL.END				; Below the scroll region
+	LD	A,(#ScrollBottom)
+	INC	A
 	SUB	C						; Rows remaining including cursor row
 	CP	B
 	JR	NC,ANSI_DL.CLAMPED
 	LD	B,A						; Clamp count to remaining rows
 ANSI_DL.CLAMPED:
+	; Full-screen scrolling can keep the fast ED0 path.
+	LD	A,(#ScrollTop)
+	OR	A
+	JR	NZ,ANSI_DL.CONTINUE
+	LD	A,(#ScrollBottom)
+	CP	#24
+	JR	NZ,ANSI_DL.CONTINUE
 	LD	A,C
 	ADD	A,B
 	CP	#25
-	JR	C,ANSI_DL.CONTINUE		; If number of lines to move cursor to first column and Erase Display 0, then return cursor
+	JR	C,ANSI_DL.CONTINUE
 	LD	A,(#0XC002 + #CursorCol - #OrgAddress)
-	PUSH	AF					; Save current Cursor Column
-	XOR	A
-	LD	(#0XC002 + #CursorCol - #OrgAddress),A			; For now in first column
-	CALL	V9938_ErDis0Sub		; Make ED0
-	POP	AF						; Restore column
-	LD	(#0XC002 + #CursorCol - #OrgAddress),A			; Back to the right column
-	JP	ANSI_DL.END				; And done
-ANSI_DL.CONTINUE:
-	; Ok, so we will need to move, delete and clear
 	PUSH	AF
-	LD	A,C
+	XOR	A
+	LD	(#0XC002 + #CursorCol - #OrgAddress),A
+	CALL	V9938_ErDis0Sub
+	POP	AF
+	LD	(#0XC002 + #CursorCol - #OrgAddress),A
+	JP	ANSI_DL.END
+ANSI_DL.CONTINUE:
+	; Blink tracking is still full-screen only.
+	LD	A,(#ScrollTop)
+	OR	A
+	JR	NZ,ANSI_DL.COPY
+	LD	A,(#ScrollBottom)
+	CP	#24
+	JR	NZ,ANSI_DL.COPY
 	PUSH	BC
+	LD	A,C
 	CALL	BlinkDeleteRows
 	POP	BC
-	POP	AF
-	PUSH	BC					; Save B (how many rows)
-	LD	B,A						; Copy Source B
-	LD	A,#26					; 	(CursorRow + Rows)
-	SUB	B						; RowsToCopy A
-								;	(26 - CopySource)
-	CALL	V9938_CopyBlockYDown	
-	POP	BC						; Load How many Rows
-	LD	A,#25
-	SUB	B						; Clear from the End Of Screen
+ANSI_DL.COPY:
+	PUSH	BC					; Save B (count), C (cursor row)
+	LD	A,(#ScrollBottom)
+	INC	A
+	SUB	C
+	SUB	B						; Rows to copy
+	JR	Z,ANSI_DL.CLEAR
+	LD	D,A
+	LD	A,C
+	ADD	A,B
+	LD	B,A						; Source = CursorRow + Rows
+	LD	A,D
+	CALL	V9938_CopyBlockYDown
+ANSI_DL.CLEAR:
+	POP	BC
+	LD	A,(#ScrollBottom)
+	INC	A
+	SUB	B						; Clear from bottom - Rows + 1
 	LD	C,B						; Put Rows in C
-	LD	B,#0					; Indicates to use background color
+	LD	B,#0					; Background color
 	CALL	V9938_ClearBlock
 ANSI_DL.END:
 	LD	HL,(#0XC002 + #EndAddress - #OrgAddress)
@@ -1525,7 +1831,7 @@ ANSI_SD:						; ANSI Scroll Down
 	CALL	ANSI_ClampRows
 ANSI_SD.RLP:
 	PUSH	BC
-	CALL	V9938_ScrollDown
+	CALL	ScrollRegionDown
 	POP	BC
 	DJNZ	ANSI_SD.RLP			; It's the end? No? Repeat!
 	CALL	V9938_SetCursorY		; Refresh HMMC Y/sprite after R#23 change
@@ -1543,7 +1849,7 @@ ANSI_SU:						; ANSI Scroll Up
 	CALL	ANSI_ClampRows
 ANSI_SU.RLP:
 	PUSH	BC
-	CALL	V9938_ScrollUp
+	CALL	ScrollRegionUp
 	POP	BC
 	DJNZ	ANSI_SU.RLP			; It's the end? No? Repeat!
 	CALL	V9938_SetCursorY		; Refresh HMMC Y/sprite after R#23 change
@@ -1567,6 +1873,8 @@ ANSI_SGR.RLP:
 	JP	Z,ANSI_SGR.RES			; RESET ATTRIBUTES
 	CP	#1
 	JP	Z,ANSI_SGR.BLD			; SET FONT TO BOLD
+	CP	#4
+	JP	Z,ANSI_SGR.UL			; UNDERLINE ON
 	CP	#5
 	JP	Z,ANSI_SGR.BLINK		; BLINK ON
 	CP	#6
@@ -1575,14 +1883,22 @@ ANSI_SGR.RLP:
 	JP	Z,ANSI_SGR.REV			; REVERSE COLORS
 	CP	#8
 	JP 	Z,ANSI_SGR.CON			; CONCEALED (INVISIBLE)
+	CP	#9
+	JP	Z,ANSI_SGR.STR			; STRIKE-THROUGH ON
+	CP	#21
+	JP	Z,ANSI_SGR.DUL			; DOUBLE UNDERLINE
 	CP	#22
 	JP	Z,ANSI_SGR.NRM			; NORMAL INTENSITY
+	CP	#24
+	JP	Z,ANSI_SGR.NOUL		; UNDERLINE OFF
 	CP	#25
 	JP	Z,ANSI_SGR.NOBLINK		; BLINK OFF
 	CP	#27
 	JP	Z,ANSI_SGR.URV			; UN-REVERSE COLORS
 	CP	#28
 	JP	Z,ANSI_SGR.RVL			; REVEAL
+	CP	#29
+	JP	Z,ANSI_SGR.NOSTR		; STRIKE-THROUGH OFF
 	CP	#10
 	JP	Z,ANSI_SGR.FONT0		; PRIMARY FONT (ACS OFF)
 	CP	#11
@@ -1612,7 +1928,8 @@ ANSI_SGR.RLP:
 	JP	ANSI_SGR.UNK
 ANSI_SGR.UNK:
 	POP	BC
-	DJNZ	ANSI_SGR.RLP
+	DEC	B
+	JP	NZ,ANSI_SGR.RLP
 ANSI_SGR.RET:	
 	LD	HL,(#0XC002 + #EndAddress - #OrgAddress)
 	JP	PrintText.RLP
@@ -1652,6 +1969,7 @@ ANSI_SGR.RES:					; RESET ATTRIBUTES
 	LD	(#0XC002 + #HiLighted - #OrgAddress),A
 	LD	(#0XC002 + #Reversed - #OrgAddress),A
 	LD	(#0XC002 + #Concealed - #OrgAddress),A
+	LD	(#TextDecor),A
 	LD	(#0XC002 + #BlinkAttr - #OrgAddress),A
 	; PK: Some softwares expects that 
 	;     reset restore the text and
@@ -1660,7 +1978,7 @@ ANSI_SGR.RES:					; RESET ATTRIBUTES
 	LD	(#0XC002 + #BackColor - #OrgAddress),A
 	LD	A,#0x07
 	LD	(#0XC002 + #ForeColor - #OrgAddress),A
-	JR	ANSI_SGR.CLR
+	JP	ANSI_SGR.CLR
 ANSI_SGR.FONT0:
 	XOR	A
 	LD	(#ACSActive),A
@@ -1672,44 +1990,71 @@ ANSI_SGR.FONT1:
 ANSI_SGR.BLD:	
 	LD	A,#0x01
 	LD	(#0XC002 + #HiLighted - #OrgAddress),A
-	JR	ANSI_SGR.CLR
+	JP	ANSI_SGR.CLR
 ANSI_SGR.BLINK:
 	LD	A,(#0xC17F)
 	OR	A
-	JR	Z,ANSI_SGR.CLR
+	JP	Z,ANSI_SGR.CLR
 	LD	A,#0x01
 	LD	(#0XC002 + #BlinkAttr - #OrgAddress),A
-	JR	ANSI_SGR.CLR
+	JP	ANSI_SGR.CLR
 ANSI_SGR.NOBLINK:
 	XOR	A
 	LD	(#0XC002 + #BlinkAttr - #OrgAddress),A
-	JR	ANSI_SGR.CLR
+	JP	ANSI_SGR.CLR
 ANSI_SGR.REV:
 	LD	A,(#0XC002 + #Reversed - #OrgAddress)
 	OR	A
-	JR	NZ,ANSI_SGR.CLR
+	JP	NZ,ANSI_SGR.CLR
 	LD	A,#0x01
 	LD	(#0XC002 + #Reversed - #OrgAddress),A
-	JR	ANSI_SGR.SWP
+	JP	ANSI_SGR.SWP
 ANSI_SGR.CON:
 	LD	A,#0x01
 	LD	(#0XC002 + #Concealed - #OrgAddress),A
-	JR	ANSI_SGR.CLR
+	JP	ANSI_SGR.CLR
 ANSI_SGR.NRM:
 	XOR	A
 	LD	(#0XC002 + #HiLighted - #OrgAddress),A
-	JR	ANSI_SGR.CLR
+	JP	ANSI_SGR.CLR
+ANSI_SGR.UL:
+	LD	A,(#TextDecor)
+	AND	#0xFC
+	OR	#0x01
+	LD	(#TextDecor),A
+	JP	ANSI_SGR.CLR
+ANSI_SGR.DUL:
+	LD	A,(#TextDecor)
+	AND	#0xFC
+	OR	#0x03
+	LD	(#TextDecor),A
+	JP	ANSI_SGR.CLR
+ANSI_SGR.NOUL:
+	LD	A,(#TextDecor)
+	AND	#0xFC
+	LD	(#TextDecor),A
+	JP	ANSI_SGR.CLR
+ANSI_SGR.STR:
+	LD	A,(#TextDecor)
+	OR	#0x04
+	LD	(#TextDecor),A
+	JP	ANSI_SGR.CLR
+ANSI_SGR.NOSTR:
+	LD	A,(#TextDecor)
+	AND	#0xFB
+	LD	(#TextDecor),A
+	JP	ANSI_SGR.CLR
 ANSI_SGR.RVL:
 	XOR	A
 	LD	(#0XC002 + #Concealed - #OrgAddress),A
-	JR	ANSI_SGR.CLR
+	JP	ANSI_SGR.CLR
 ANSI_SGR.URV:
 	LD	A,(#0XC002 + #Reversed - #OrgAddress)
 	OR	A
-	JR	Z,ANSI_SGR.CLR
+	JP	Z,ANSI_SGR.CLR
 	XOR	A
 	LD	(#0XC002 + #Reversed - #OrgAddress),A
-	JR	ANSI_SGR.SWP
+	JP	ANSI_SGR.SWP
 ANSI_SGR.RFC:
 	LD	A,#37
 ANSI_SGR.SFC:	
@@ -1742,7 +2087,7 @@ ANSI_SGR.SWP:
 	LD	(#0XC002 + #ForeColor - #OrgAddress),A
 	LD	A,B
 	LD	(#0XC002 + #BackColor - #OrgAddress),A
-	JR	ANSI_SGR.CLR
+	JP	ANSI_SGR.CLR
 
 
 ; While reversed, stored ForeColor/BackColor are swapped. Apply a logical
@@ -1866,15 +2211,22 @@ VT52_HOME:
 ; ESC M (Reverse Index): cursor up one row, or scroll down on the top row.
 VT100_RI:
 	LD	A,(#0XC002 + #CursorRow - #OrgAddress)
-	OR	A
+	LD	B,A
+	LD	A,(#ScrollTop)
+	CP	B
 	JR	Z,VT100_RI.SCR
+	LD	A,B
+	OR	A
+	JR	Z,VT100_RI.SET
 	DEC	A
 	LD	(#0XC002 + #CursorRow - #OrgAddress),A
 	JR	VT100_RI.SET
 VT100_RI.SCR:
 	PUSH	HL					; Text pointer: ScrollDown clobbers HL
-	CALL	V9938_ScrollDown
+	CALL	ScrollRegionDown
 	POP	HL
+	LD	A,(#ScrollTop)
+	LD	(#0XC002 + #CursorRow - #OrgAddress),A
 VT100_RI.SET:
 	CALL	V9938_SetCursorY
 	JP	PrintText.RLP
@@ -1907,30 +2259,79 @@ HorizontalTab:
 	LD	HL,(#0XC002 + #EndAddress - #OrgAddress)
 	JP	PrintText.RLP
 HTabSub:
+	LD	A,(#CustomTabs)
+	OR	A
+	JR	Z,HTabSub.Fixed
+	LD	A,(#0XC002 + #CursorCol - #OrgAddress)
+	INC	A
+	CP	#80
+	JR	NC,HTabSub.Last
+	LD	B,A
+HTabSub.Search:
+	LD	A,B
+	CALL	TestTabAt
+	JR	NZ,HTabSub.Found
+	INC	B
+	LD	A,B
+	CP	#80
+	JR	C,HTabSub.Search
+HTabSub.Last:
+	LD	A,#79
+	JR	HTabSub.Store
+HTabSub.Found:
+	LD	A,B
+	JR	HTabSub.Store
+HTabSub.Fixed:
 	LD	A,(#0XC002 + #CursorCol - #OrgAddress)			; Get the current column
 	OR	#7						; Goes to the next tabstop
 								; Tabstops traditionally are
 								; in each 8th column
 	CP	#79
-	JP	Z,HTabSub.SCP
+	JR	Z,HTabSub.Store
 	INC	A						; Some adjusts here and there...
-HTabSub.SCP:
+HTabSub.Store:
 	LD	(#0XC002 + #CursorCol - #OrgAddress),A
 	CALL	V9938_SetCursorX
 	RET
 
 
 CBTabSub:
+	LD	A,(#CustomTabs)
+	OR	A
+	JR	Z,CBTabSub.Fixed
+	LD	A,(#0XC002 + #CursorCol - #OrgAddress)
+	OR	A
+	JR	Z,CBTabSub.Zero
+	DEC	A
+	LD	B,A
+CBTabSub.Search:
+	LD	A,B
+	CALL	TestTabAt
+	JR	NZ,CBTabSub.Found
+	LD	A,B
+	OR	A
+	JR	Z,CBTabSub.Zero
+	DEC	B
+	JR	CBTabSub.Search
+CBTabSub.Zero:
+	XOR	A
+	JR	CBTabSub.Store
+CBTabSub.Found:
+	LD	A,B
+	JR	CBTabSub.Store
+CBTabSub.Fixed:
 	LD	A,(#0XC002 + #CursorCol - #OrgAddress)			; Get the current column
 	DEC	A
 	AND	#248					; Goes to the previous tabstop
 								; Tabstops traditionally were
 								; in each 8th column
 	CP	#248
-	JP	NZ,CBTabSub.SCP
+	JR	NZ,CBTabSub.Store
 	XOR	A						; Positions belows 0 are 0
-CBTabSub.SCP:
-	JR	HTabSub.SCP
+CBTabSub.Store:
+	LD	(#0XC002 + #CursorCol - #OrgAddress),A
+	CALL	V9938_SetCursorX
+	RET
 
 
 ; Print the character in A at the cursor and advance it.
@@ -1939,6 +2340,9 @@ CBTabSub.SCP:
 PrintCharSub:
 	LD	(#0XC002 + #LastChar - #OrgAddress),A
 	LD	C,A
+	LD	A,(#AutoWrap)
+	OR	A
+	JR	Z,PrintCharSub.NOWRAP
 	LD	A,(#WrapMode)
 	OR	A
 	JR	Z,PrintCharSub.IMMEDIATE
@@ -1978,18 +2382,92 @@ PrintCharSub.WRAP:
 	XOR	A
 	LD	(#0XC002 + #CursorCol - #OrgAddress),A
 	JP	LFeedSub
+PrintCharSub.NOWRAP:
+	XOR	A
+	LD	(#WrapPending),A
+	LD	A,C
+	CALL	V9938_PrintChar
+	LD	A,(#0XC002 + #CursorCol - #OrgAddress)
+	CP	#79
+	RET	NC					; Right margin: overwrite, do not advance
+	INC	A
+	LD	(#0XC002 + #CursorCol - #OrgAddress),A
+	JP	V9938_SetCursorX
 
 
 LineFeed:
 	CALL	LFeedSub
 	JP	PrintText.RLP
+; Scroll the active region up one line.
+ScrollRegionUp:
+	LD	A,(#ScrollTop)
+	OR	A
+	JR	NZ,ScrollRegionUp.Region
+	LD	A,(#ScrollBottom)
+	CP	#24
+	JR	NZ,ScrollRegionUp.Region
+	JP	V9938_ScrollUp
+ScrollRegionUp.Region:
+	LD	A,(#ScrollBottom)
+	LD	B,A
+	LD	A,(#ScrollTop)
+	LD	C,A
+	LD	A,B
+	SUB	C
+	RET	Z
+	LD	B,C					; Destination = top
+	INC	B					; Source = top + 1
+	CALL	V9938_CopyBlockYDown
+	LD	A,(#ScrollBottom)
+	LD	B,#0
+	LD	C,#1
+	CALL	V9938_ClearBlock
+	RET
+
+
+; Scroll the active region down one line.
+ScrollRegionDown:
+	LD	A,(#ScrollTop)
+	OR	A
+	JR	NZ,ScrollRegionDown.Region
+	LD	A,(#ScrollBottom)
+	CP	#24
+	JR	NZ,ScrollRegionDown.Region
+	JP	V9938_ScrollDown
+ScrollRegionDown.Region:
+	LD	A,(#ScrollBottom)
+	LD	B,A
+	LD	A,(#ScrollTop)
+	LD	C,A
+	LD	A,B
+	SUB	C
+	RET	Z
+	INC	C					; Destination = top + 1
+	LD	B,C					; B = destination
+	DEC	C					; Source = top
+	CALL	V9938_CopyBlockYUp
+	LD	A,(#ScrollTop)
+	LD	B,#0
+	LD	C,#1
+	CALL	V9938_ClearBlock
+	RET
+
+
 LFeedSub:
 	LD	A,(#0XC002 + #CursorRow - #OrgAddress)
+	LD	B,A
+	LD	A,(#ScrollBottom)
+	CP	B
+	JR	Z,LFeedSub.Scroll
+	LD	A,B
 	INC	A
 	CP	#25
 	JR	C,LFeedSub.NNL
-	CALL	V9938_ScrollUp
 	LD	A,#24
+	JR	LFeedSub.NNL
+LFeedSub.Scroll:
+	CALL	ScrollRegionUp
+	LD	A,(#ScrollBottom)
 LFeedSub.NNL:	
 	LD	(#0XC002 + #CursorRow - #OrgAddress),A
 	CALL	V9938_SetCursorX
@@ -2262,6 +2740,42 @@ V9938_CursorColor.CCLRLOOP:
 	RET
 
 
+; Copy the 8-byte glyph at HL into BlinkGlyphBuf and patch the decoration
+; rows. Returns HL = BlinkGlyphBuf. BC is preserved.
+DecorateGlyph:
+	PUSH	BC
+	LD	DE,#0XC002 + #BlinkGlyphBuf - #OrgAddress
+	LD	B,#8
+DecorateGlyph.Copy:
+	LD	A,(HL)
+	LD	(DE),A
+	INC	HL
+	INC	DE
+	DJNZ	DecorateGlyph.Copy
+	LD	A,(#TextDecor)
+	BIT	2,A
+	JR	Z,DecorateGlyph.NoStrike
+	LD	A,#0xFC
+	LD	(#0XC002 + #BlinkGlyphBuf - #OrgAddress + 4),A
+DecorateGlyph.NoStrike:
+	LD	A,(#TextDecor)
+	BIT	0,A
+	JR	Z,DecorateGlyph.NoUnder
+	LD	A,#0xFC
+	LD	(#0XC002 + #BlinkGlyphBuf - #OrgAddress + 7),A
+DecorateGlyph.NoUnder:
+	LD	A,(#TextDecor)
+	BIT	1,A
+	JR	Z,DecorateGlyph.Done
+	LD	A,#0xFC
+	LD	(#0XC002 + #BlinkGlyphBuf - #OrgAddress + 5),A
+	LD	(#0XC002 + #BlinkGlyphBuf - #OrgAddress + 7),A
+DecorateGlyph.Done:
+	POP	BC
+	LD	HL,#0XC002 + #BlinkGlyphBuf - #OrgAddress
+	RET
+
+
 V9938_PrintChar:
 	LD	C,A
 	LD	A,(#ACSActive)
@@ -2296,7 +2810,12 @@ V9938_PrintChar.ACS_STORE:
 	JR	NZ,V9938_PrintChar.SPC	; Concealed = not visible -> space
 	LD	A,B
 	CP	#0x20
+	JR	NZ,V9938_PrintChar.NOTSPACE
+	LD	A,(#TextDecor)
+	OR	A
 	JR	Z,V9938_PrintChar.SPC	; Space -> just blank / background color
+	LD	A,B
+V9938_PrintChar.NOTSPACE:
 	CP	#0xDB
 	JR	Z,V9938_PrintChar.FIL	; Fill -> just filled / foreground color
 	LD	DE,#FontData			; Otherwise, let's get from our font
@@ -2306,6 +2825,11 @@ V9938_PrintChar.ACS_STORE:
 	ADD	HL,HL
 	ADD	HL,HL					; Each caracter is composed of 8 bytes, thus multiply by 8
 	ADD	HL,DE					; Add to font table start address and we got our character
+	LD	A,(#TextDecor)
+	OR	A
+	JR	Z,V9938_PrintChar.NODECOR
+	CALL	DecorateGlyph
+V9938_PrintChar.NODECOR:
 	LD	DE,#0XC002 + #ColorTable - #OrgAddress			; Color Table address in DE
 	LD	A,(HL)					; First line of this character in A
 	AND	#0b11000000				; Dealing with the 8th and 7th bits, we are going to print every two pixels, left to right
@@ -2387,12 +2911,16 @@ BlinkPrepareChar:
 	LD	A,(#0XC002 + #Concealed - #OrgAddress)
 	OR	A
 	RET	NZ
-	LD	A,(#0XC002 + #BlinkChar - #OrgAddress)
-	CP	#0x20
-	RET	Z
 	LD	A,(#0XC002 + #BlinkAttr - #OrgAddress)
 	OR	A
 	RET	Z
+	LD	A,(#0XC002 + #BlinkChar - #OrgAddress)
+	CP	#0x20
+	JR	NZ,BlinkPrepareChar.MARK
+	LD	A,(#TextDecor)
+	OR	A
+	RET	Z					; Plain blink spaces do not need the blink page
+BlinkPrepareChar.MARK:
 	LD	A,#0x01
 	LD	(#0XC002 + #BlinkCellOff - #OrgAddress),A
 	LD	A,(#0XC002 + #CursorRow - #OrgAddress)
@@ -2769,6 +3297,44 @@ BlinkDisable.CURSOROFF:
 	CALL	DisCursorSub
 	RET
 
+; Apply underline/strike rows to the 24-byte color buffer used by blink.
+; Concealed cells stay blank.
+DecorateBlinkBuf:
+	LD	A,(#0XC002 + #Concealed - #OrgAddress)
+	OR	A
+	RET	NZ
+	LD	A,(#TextDecor)
+	OR	A
+	RET	Z
+	BIT	2,A
+	JR	Z,DecorateBlinkBuf.NoStrike
+	LD	A,(#0XC002 + #ColorTable - #OrgAddress + 3)
+	LD	(#0XC002 + #BlinkGlyphBuf - #OrgAddress + 12),A
+	LD	(#0XC002 + #BlinkGlyphBuf - #OrgAddress + 13),A
+	LD	(#0XC002 + #BlinkGlyphBuf - #OrgAddress + 14),A
+DecorateBlinkBuf.NoStrike:
+	LD	A,(#TextDecor)
+	BIT	0,A
+	JR	Z,DecorateBlinkBuf.NoUnder
+	LD	A,(#0XC002 + #ColorTable - #OrgAddress + 3)
+	LD	(#0XC002 + #BlinkGlyphBuf - #OrgAddress + 21),A
+	LD	(#0XC002 + #BlinkGlyphBuf - #OrgAddress + 22),A
+	LD	(#0XC002 + #BlinkGlyphBuf - #OrgAddress + 23),A
+DecorateBlinkBuf.NoUnder:
+	LD	A,(#TextDecor)
+	BIT	1,A
+	JR	Z,DecorateBlinkBuf.Done
+	LD	A,(#0XC002 + #ColorTable - #OrgAddress + 3)
+	LD	(#0XC002 + #BlinkGlyphBuf - #OrgAddress + 15),A
+	LD	(#0XC002 + #BlinkGlyphBuf - #OrgAddress + 16),A
+	LD	(#0XC002 + #BlinkGlyphBuf - #OrgAddress + 17),A
+	LD	(#0XC002 + #BlinkGlyphBuf - #OrgAddress + 21),A
+	LD	(#0XC002 + #BlinkGlyphBuf - #OrgAddress + 22),A
+	LD	(#0XC002 + #BlinkGlyphBuf - #OrgAddress + 23),A
+DecorateBlinkBuf.Done:
+	RET
+
+
 V9938_PrintCharBlink:
 	LD	DE,#0XC002 + #BlinkGlyphBuf - #OrgAddress
 	LD	A,(#0XC002 + #BlinkChar - #OrgAddress)
@@ -2833,6 +3399,7 @@ V9938_PrintCharBlink.FIL.LP:
 	INC	DE
 	DJNZ	V9938_PrintCharBlink.FIL.LP
 V9938_PrintCharBlink.SEND:
+	CALL	DecorateBlinkBuf
 	XOR	A
 	LD	(#0XC002 + #HMMC_CMD.DYH - #OrgAddress),A
 	LD	A,(#0XC002 + #BlinkGlyphBuf - #OrgAddress)

@@ -43,12 +43,16 @@
 #include "../../fusion-c/header/asm.h"
 
 //Instructions
-const char ucUsage[] = "Usage: ansdmp <file>\r\n\r\n"
+const char ucUsage[] = "Usage: ansdmp <file> [i] [d] [t] [n]\r\n\
+i - immediate wrap\r\n\
+d - deferred wrap (default)\r\n\
+t - enable custom tab stops\r\n\
+n - fixed 8-column tabs (default)\r\n\r\n"
                        "<file>: name of file containing ANSI image/animation\r\n\r\n";
 
 //Versions
-const char ucSWInfo[] = "> MSX ANSDMP v0.20 <\r\n (c) 2026 Oduvaldo Pavan Junior - ducasp@gmail.com\r\n\r\n";
-const char ucSWInfoANSI[] = "\x1b[31m> MSX ANSDMP v0.20 <\r\n (c) 2019 Oduvaldo Pavan Junior - ducasp@gmail.com\x1b[0m\r\n";
+const char ucSWInfo[] = "> MSX ANSDMP v0.21 <\r\n (c) 2026 Oduvaldo Pavan Junior - ducasp@gmail.com\r\n\r\n";
+const char ucSWInfoANSI[] = "\x1b[31m> MSX ANSDMP v0.21 <\r\n (c) 2019 Oduvaldo Pavan Junior - ducasp@gmail.com\x1b[0m\r\n";
 const char ucCursorOff[] = "\x1bx5";
 const char ucCursor_On[] = "\x1by5";
 

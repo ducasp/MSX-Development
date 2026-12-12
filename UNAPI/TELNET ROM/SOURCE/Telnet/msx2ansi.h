@@ -24,7 +24,7 @@
  * You MUST call it, otherwise results might be unpredictable and crash
  *
  */ 
-void AnsiInit() __sdcccall(0);
+void AnsiInit();
 
 /*
  * EnableBlink - parameter in L: 0 disables blink, any other value enables it
@@ -49,6 +49,15 @@ void AnsiSetBlink(unsigned char ucEnable) __z88dk_fastcall;
 void AnsiSetWrapMode(unsigned char ucMode) __z88dk_fastcall;
 
 /*
+ * AnsiSetCustomTabs - parameter in L: 0 = fixed 8-column tabs, nonzero = custom
+ *
+ * Call this after AnsiInit. Enabling resets the tab table to every 8 columns.
+ * The application can then use ESC H to set a tab, ESC[0g to clear the current
+ * tab, and ESC[3g to clear all tabs. When disabled, ESC H remains VT52 home.
+ */
+void AnsiSetCustomTabs(unsigned char ucEnable) __z88dk_fastcall;
+
+/*
  * AnsiFinish needs no parameters
  *
  * Will restore MSX to Screen 0 and restore original palette
@@ -59,7 +68,7 @@ void AnsiSetWrapMode(unsigned char ucMode) __z88dk_fastcall;
  * before returning.
  *
  */
-void AnsiFinish() __sdcccall(0);
+void AnsiFinish();
 
 /*
  * AnsiStartBuffer needs no parameters
@@ -70,7 +79,7 @@ void AnsiFinish() __sdcccall(0);
  * start and end of buffer printing
  *
  */
-void AnsiStartBuffer() __sdcccall(0);
+void AnsiStartBuffer();
 
 /*
  * AnsiEndBuffer needs no parameters
@@ -81,7 +90,7 @@ void AnsiStartBuffer() __sdcccall(0);
  * start and end of buffer printing
  *
  */
-void AnsiEndBuffer() __sdcccall(0);
+void AnsiEndBuffer();
 
 /*
  * AnsiCallBack - parameter in HL, 16 byte address to callback function
@@ -110,7 +119,7 @@ void AnsiCallBack(unsigned int uiCallBackAddress) __z88dk_fastcall;
  * Will return current cursor position, Column in the LSB and Row in MSB
  *
  */
-unsigned int AnsiGetCursorPosition() __sdcccall(0);
+unsigned int AnsiGetCursorPosition();
 
 /*
  * AnsiPutChar will put ucChar on screen of in ANSI / VT command buffer

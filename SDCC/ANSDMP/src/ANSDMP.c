@@ -55,7 +55,17 @@ void InterruptHandlerHelper (void) __naked
 {
 __asm
     push af
+    push bc
+    push de
+    push hl
+    push ix
+    push iy
     call _IntFunc
+    pop iy
+    pop ix
+    pop hl
+    pop de
+    pop bc
     pop af
     jp _OldHook
 __endasm;
@@ -139,9 +149,18 @@ unsigned int IsValidInput (char**argv, int argc, unsigned char *ucFile)
 
 unsigned int uiIntCount;
 
-void CountVdpInterrupt()
+void CountVdpInterrupt(void) __naked
 {
-    uiIntCount++;
+__asm
+    push af
+    push hl
+    ld   hl,(#_uiIntCount)
+    inc  hl
+    ld   (#_uiIntCount),hl
+    pop  hl
+    pop  af
+    ret
+__endasm;
 }
 
 // That is where our program goes
@@ -152,7 +171,7 @@ int main(char** argv, int argc)
 	unsigned char fileHandle,error;
 	unsigned char ucFirst = 1;
 	unsigned int uiPrint;
-	unsigned char ucImmediateWrap = 0;
+	unsigned char i;
 
     // no bytes read yet
     uiGetSize = 0;
@@ -181,10 +200,17 @@ int main(char** argv, int argc)
     EnableBlink(1);
     AnsiInit();
 
-    if ((argc > 1) && ((argv[1][0] == 'i') || (argv[1][0] == 'I')))
-        ucImmediateWrap = 1;
-    if (ucImmediateWrap)
-        AnsiSetWrapMode(0);
+    for (i = 1; i < argc; i++)
+    {
+        if ((argv[i][0] == 'i') || (argv[i][0] == 'I'))
+            AnsiSetWrapMode(0);
+        else if ((argv[i][0] == 'd') || (argv[i][0] == 'D'))
+            AnsiSetWrapMode(1);
+        else if ((argv[i][0] == 't') || (argv[i][0] == 'T'))
+            AnsiSetCustomTabs(1);
+        else if ((argv[i][0] == 'n') || (argv[i][0] == 'N'))
+            AnsiSetCustomTabs(0);
+    }
 
     // Ok, we are connected, now we stay looping into this state
     // machine until CTRL+E key is pressed or dump finished

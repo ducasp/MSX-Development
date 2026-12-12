@@ -2,7 +2,7 @@
 --
 -- telnetrom.c
 --   Simple TELNET client using UNAPI for MSX.
---   Revision 2.02
+--   Revision 2.03
 --
 -- Copyright (c) 2019 - 2026 Oduvaldo Pavan Junior ( ducasp@gmail.com )
 -- All rights reserved.
@@ -286,7 +286,7 @@ void main(void)
     AnsiInit();
 
     AnsiPrint("\x1b[2J\x1b[H");
-    AnsiPrint("\x1b[31m> MSX UNAPI TELNET ROM Client v2.02 <\x1b[0m\r\n");
+    AnsiPrint("\x1b[31m> MSX UNAPI TELNET ROM Client v2.03 <\x1b[0m\r\n");
     AnsiPrint(" (c) 2026 Oduvaldo Pavan Junior - ducasp@gmail.com\r\n\r\n");
 
     AnsiPrint("Ruler:\r\n");
@@ -294,12 +294,12 @@ void main(void)
     AnsiPrint("01234567890123456789012345678901234567890123456789012345678901234567890123456789\r\n\r\n");
 
     AnsiPrint("Banner again:\r\n");
-    AnsiPrint("> MSX UNAPI TELNET ROM Client v2.02 <\r\n");
+    AnsiPrint("> MSX UNAPI TELNET ROM Client v2.03 <\r\n");
     AnsiPrint(" (c) 2026 Oduvaldo Pavan Junior - ducasp@gmail.com\r\n\r\n");
 
     AnsiPrint("Spaces between words:\r\n");
     AnsiPrint("one two three four five six seven eight nine ten\r\n");
-    AnsiPrint("> MSX UNAPI TELNET ROM Client v2.02 <\r\n\r\n");
+    AnsiPrint("> MSX UNAPI TELNET ROM Client v2.03 <\r\n\r\n");
 
     AnsiPrint("Space field: [");
     for (i = 0; i < 78; ++i)
@@ -377,6 +377,31 @@ void SendKey(unsigned char ucKey, unsigned char ucUseCrLf)
         else
             TxByte(ucConnNumber, ucKey);
     }
+    else if ((ucKey == 9)&&(!(ucMT6 & 0x01))) // SHIFT+TAB?
+    {
+        if (ucProfile == PROFILE_LINUX)
+            TxData(ucConnNumber, (unsigned char*)ucKey_ShiftTabLinux, 2);
+        else
+            TxData(ucConnNumber, (unsigned char*)ucKey_ShiftTab, 3);
+    }
+    else if ((ucKey == 8)&&(ucProfile == PROFILE_LINUX)) // Backspace in TERM=linux
+        TxByte(ucConnNumber, 0x7f);
+    else if ((ucKey == 30)&&(!(ucMT7 & 0x40))) // SELECT+UP: Page Up
+    {
+        if (ucProfile == PROFILE_ANSI)
+            TxData(ucConnNumber, (unsigned char*)ucKey_PgUpAnsi, 3);
+        else
+            TxData(ucConnNumber, (unsigned char*)ucKey_PgUp, 4);
+    }
+    else if ((ucKey == 31)&&(!(ucMT7 & 0x40))) // SELECT+DOWN: Page Down
+    {
+        if (ucProfile == PROFILE_ANSI)
+            TxData(ucConnNumber, (unsigned char*)ucKey_PgDnAnsi, 3);
+        else
+            TxData(ucConnNumber, (unsigned char*)ucKey_PgDn, 4);
+    }
+    else if ((ucKey == 24)&&(!(ucMT7 & 0x40))&&(ucMT6 & 0x02)) // SELECT alone
+        return; // consume SELECT, do not send it as CTRL+X
     else if (ucKey == 28) // right?
         TxData(ucConnNumber, ucCursor_Forward, 3);
     else if (ucKey == 29) // left?
@@ -385,6 +410,16 @@ void SendKey(unsigned char ucKey, unsigned char ucUseCrLf)
         TxData(ucConnNumber, ucCursor_Up, 3);
     else if (ucKey == 31) // down?
         TxData(ucConnNumber, ucCursor_Down, 3);
+    else if ((ucKey == 12)&&(!(ucMT8 & 0x02))) // SHIFT+HOME: BIOS sends 0x0C
+    {
+        if (ucProfile == PROFILE_ANSI)
+            TxData(ucConnNumber, (unsigned char*)ucKey_EndAnsi, 3);
+        else if (ucProfile == PROFILE_XTERM)
+            TxData(ucConnNumber, (unsigned char*)ucKey_EndXterm, 3);
+        else
+            TxData(ucConnNumber, (unsigned char*)ucKey_End, 4);
+        return; // do not echo 0x0C locally as form feed
+    }
     // HOME and INS give the same codes as CTRL+K and CTRL+R. Send them as
     // CTRL+K/R only if CTRL is down and HOME/INS isn't: if a key was let go
     // before we got here, a lost CTRL+K is safer than HOME cutting a line in nano
@@ -441,18 +476,20 @@ unsigned char MatchFnKey(unsigned char ucLen, unsigned char *ucSeqLen)
     return 0;
 }
 
-// Switches the terminal profile and starts it with deferred wrap off
+// Switches the terminal profile. LINUX uses deferred wrap and custom tabs;
+// the BBS ANSI/XTERM profiles keep immediate wrap and fixed 8-column tabs.
 void SetProfile(unsigned char ucNewProfile)
 {
     ucProfile = ucNewProfile;
-    ucWrapMode = 0;
+    ucWrapMode = (ucNewProfile == PROFILE_LINUX) ? 1 : 0;
     AnsiSetWrapMode(ucWrapMode);
+    AnsiSetCustomTabs(ucNewProfile == PROFILE_LINUX);
 }
 
 // Sends F1-F5 using the active profile's sequences
 void SendProfileFnKey(unsigned char ucKey)
 {
-    if (ucProfile == PROFILE_CYGWIN)
+    if (ucProfile == PROFILE_LINUX)
     {
         TxData(ucConnNumber, (unsigned char*)"\x1b[[", 3);
         TxByte(ucConnNumber, 'A' + ucKey - 1);
@@ -472,10 +509,10 @@ void SendProfileFnKey(unsigned char ucKey)
     }
 }
 
-// Sends the Linux shell setup line for the CYGWIN profile
-void SendCygwinSetup(void)
+// Sends the Linux shell setup line for the LINUX profile
+void SendLinuxSetup(void)
 {
-    TxData(ucConnNumber, (unsigned char*)ucCygwinSetup, sizeof(ucCygwinSetup) - 1);
+    TxData(ucConnNumber, (unsigned char*)ucLinuxSetup, sizeof(ucLinuxSetup) - 1);
 }
 
 void main(void) {
@@ -692,12 +729,12 @@ void main(void) {
                                 SetProfile(PROFILE_ANSI);
                             else if (ucFnKey == 9) //CTRL+SHIFT+F4: BBS XTERM
                                 SetProfile(PROFILE_XTERM);
-                            else if (ucFnKey == 10) //CTRL+SHIFT+F5: CYGWIN / setup
+                            else if (ucFnKey == 10) //CTRL+SHIFT+F5: LINUX / setup
                             {
-                                if (ucProfile == PROFILE_CYGWIN)
-                                    SendCygwinSetup();
+                                if (ucProfile == PROFILE_LINUX)
+                                    SendLinuxSetup();
                                 else
-                                    SetProfile(PROFILE_CYGWIN);
+                                    SetProfile(PROFILE_LINUX);
                             }
                         }
                         // Not an F-key sequence (or keys typed after one): send as typed

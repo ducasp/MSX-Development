@@ -138,6 +138,18 @@ current-build results are the “before” baseline.
 | `T17SGR.ANS` | SGR `11` ACS on, SGR `10` off, `SGR 0;10` reset order | Box after `11`; literal letters after `10`; red box then normal white literals after `0;10`; `10;11`/`11;10` order checks | Unknown SGR, no effect |
 | `T18RI.ANS` | `ESC M` reverse index | Top-row `ESC M` scrolls down; row 10 `ESC M` moves up one row | Not implemented |
 | `T18WRAP.ANS` | Deferred wrap default | Row 24 marker stays on row 24; 80 chars on row 25 leave the cursor in the last column without scrolling | Immediate wrap |
+| `T19CSR.ANS` | DECSTBM `12;24`, IL 5 | Rows 12-16 blank, 17-24 = R12-R19, row 25 stays | Region ignored |
+| `T20CSR.ANS` | DECSTBM `12;24`, DL 3 | Rows 12-21 = D15-D24, 22-24 blank, row 25 stays | Region ignored |
+| `T21CSR.ANS` | DECSTBM `12;24`, LF at row 24 | Rows 12-23 = L13-L24, row 24 blank, row 25 stays | Full-screen scroll |
+| `T22CSR.ANS` | DECSTBM `12;24`, `ESC M` at row 12 | Row 12 blank, rows 13-24 = I12-I23, row 25 stays | Full-screen scroll |
+| `T23TABS.ANS` | `CSI 3g`, HTS `ESC H`, custom tabs | With `t`: Y at column 10; B at column 79 after the label. With `n`: Y at column 8; B at column 24 | HTS sets a tab in BBS mode, or tabs are fixed |
+| `T24WRAP.ANS` | `CSI ?7l` / `CSI ?7h` | No-wrap: Y at column 80, row 4 empty. Wrap: A stays at column 80, B wraps to row 7 column 1 | `?7h`/`?7l` unsupported |
+| `T25UL.ANS` | SGR `4` / `24` single underline | Line on font row 8, including spaces; colours, reverse and bold preserved; `24` clears | Decorations unsupported |
+| `T26STRK.ANS` | SGR `9` / `29` strike-through | Line on font row 5, including spaces; colours and reverse preserved; `29` clears | Decorations unsupported |
+| `T27DECOR.ANS` | SGR `21` double underline and decoration combinations | Two lines on rows 6 and 8 for `21`; `4`/`9` combine; SGR `0` clears all | Decorations unsupported |
+| `T28DSCRL.ANS` | Decorated text with DECSTBM `12;24` and LF at row 24 | Decorated rows scroll inside the region; row 25 stays | Region ignored |
+| `T29DEDIT.ANS` | Decorated text with DCH/ICH/EL/ED | Erased/inserted/deleted cells take their decoration with them | Decorations unsupported |
+| `T30DBLNK.ANS` | SGR `5` combined with underline, strike and double underline | Decoration blinks with the glyph; the blink-off page shows no line or text | Blink/decor unsupported |
 
 `T16ACS` also verifies the G1 gate: without a prior `ESC)0`, `T11LOW` keeps
 printing the `0x0E`/`0x0F` CP437 glyphs. `T17SGR` verifies that SGR `11`/`10`
@@ -150,6 +162,18 @@ cursor there and the next printable character wraps first. `AnsiSetWrapMode(0)`
 restores immediate wrapping. Run `T12WRAP` with the optional `i` argument
 (`ANSDMP T12WRAP.ANS i`) when checking that mode. `T18RI` and `T18WRAP` were
 validated on the RAM ANSDMP and on the temporary `-DANSI_TEST` TELNET ROM.
+
+`T19CSR`-`T24WRAP` were validated on the RAM ANSDMP in openMSX on 2026-12-11.
+
+`T25UL`-`T30DBLNK` were validated on the RAM ANSDMP in openMSX on 2026-12-11.
+`P06UL` and `P07ULBLK` are the decoration performance workloads; they are
+generated from `P04ART` and `P05BLINK` by adding SGR `4` to every line.
+`P07ULBLK.ANS` is the 8.3 form of the underline+blink name.
+Run `T23TABS` with `t` for custom tabs and with `n` for fixed tabs; run
+`T24WRAP` with the default deferred wrap. `T21CSR` exposed the original
+bottom-to-top region-copy bug; the fixed builds repeat the correct rows. The
+left 16-pixel border may show cosmetic artifacts after region copies; the 80x25
+text area is correct.
 
 Batch A implements `T09BRFG`, `T09BRBG`, `T13CURS`, and `T14STR`; those were
 reported fine from `SDCC/BIN/A-after-a`. Batch B implements `T07RVS`; re-test

@@ -49,6 +49,15 @@ void AnsiSetBlink(unsigned char ucEnable) __z88dk_fastcall;
 void AnsiSetWrapMode(unsigned char ucMode) __z88dk_fastcall;
 
 /*
+ * AnsiSetCustomTabs - parameter in L: 0 = fixed 8-column tabs, nonzero = custom
+ *
+ * Call this after AnsiInit. Enabling resets the tab table to every 8 columns.
+ * The application can then use ESC H to set a tab, ESC[0g to clear the current
+ * tab, and ESC[3g to clear all tabs. When disabled, ESC H remains VT52 home.
+ */
+void AnsiSetCustomTabs(unsigned char ucEnable) __z88dk_fastcall;
+
+/*
  * AnsiFinish needs no parameters
  *
  * Will restore MSX to Screen 0 and restore original palette

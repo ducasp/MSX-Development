@@ -59,19 +59,29 @@ const char ucCursor_Up[] = "\x1b[A";
 const char ucCursor_Down[] = "\x1b[B";
 const char ucCursor_Forward[] = "\x1b[C";
 const char ucCursor_Backward[] = "\x1b[D";
-// HOME, INS and DEL as in TERM=cygwin (khome, kich1, kdch1)
+// HOME, INS, DEL, END and PgUp/PgDn as in TERM=linux
 const char ucKey_Home[] = "\x1b[1~";
 const char ucKey_Insert[] = "\x1b[2~";
 const char ucKey_Delete[] = "\x1b[3~";
+const char ucKey_End[] = "\x1b[4~";
+const char ucKey_PgUp[] = "\x1b[5~";
+const char ucKey_PgDn[] = "\x1b[6~";
+// Shift+Tab: ANSI/XTERM use ESC[Z; LINUX uses ESC Tab (Linux kcbt).
+const char ucKey_ShiftTab[] = "\x1b[Z";
+const char ucKey_ShiftTabLinux[] = "\x1b\t";
 // BBS ANSI and BBS XTERM profile variants
 const char ucKey_HomeAnsi[] = "\x1b[H";
 const char ucKey_HomeXterm[] = "\x1bOH";
 const char ucKey_InsertAnsi[] = "\x1b[@";
+const char ucKey_EndAnsi[] = "\x1b[K";
+const char ucKey_EndXterm[] = "\x1bOF";
+const char ucKey_PgUpAnsi[] = "\x1b[V";
+const char ucKey_PgDnAnsi[] = "\x1b[U";
 // CTRL+SHIFT+F1/F2 are F11/F12; the BIOS generates F6/F7 from FNKSTR
 const char ucKey_F11[] = "\x1b[23~";
 const char ucKey_F12[] = "\x1b[24~";
-// Sent when CTRL+SHIFT+F5 is pressed while already in the CYGWIN profile
-const char ucCygwinSetup[] = "export LANG=C; export LANGUAGE=en; export TERM=cygwin\r";
+// Sent when CTRL+SHIFT+F5 is pressed while already in the LINUX profile
+const char ucLinuxSetup[] = "export LANG=C; export LANGUAGE=en; export TERM=linux\r";
 // What F1-F10 send, as in the Linux console. They go into FNKSTR, so the
 // BIOS puts them in the key buffer, and SHIFT+F1-F5 give F6-F10 as on any MSX.
 const char ucFnKeySeq[10][6] = {"\x1b[[A", "\x1b[[B", "\x1b[[C", "\x1b[[D", "\x1b[[E",
@@ -91,7 +101,7 @@ char chTextLine[128];
 // Terminal profiles
 #define PROFILE_ANSI   0
 #define PROFILE_XTERM  1
-#define PROFILE_CYGWIN 2
+#define PROFILE_LINUX  2
 
 //Our Flags
 unsigned char ucEcho; //Echo On?
@@ -260,4 +270,4 @@ void SendKey(unsigned char ucKey, unsigned char ucUseCrLf);
 unsigned char MatchFnKey(unsigned char ucLen, unsigned char *ucSeqLen);
 void SetProfile(unsigned char ucNewProfile);
 void SendProfileFnKey(unsigned char ucKey);
-void SendCygwinSetup(void);
+void SendLinuxSetup(void);

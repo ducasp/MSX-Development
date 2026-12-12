@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('BASELINE', 'NEW', 'A', 'B', 'C', 'P')]
+    [ValidateSet('BASELINE', 'NEW', 'A', 'B', 'C', 'D', 'P')]
     [string]$Batch,
 
     [Parameter(Mandatory = $true)]
@@ -71,7 +71,17 @@ $batchTests = @{
         'T12WRAP',
         'T15CURON'
     )
-    'P' = @('P01ART', 'P02SCRL', 'P03CMD', 'P04ART', 'P05BLINK')
+    'D' = @(
+        'T25UL',
+        'T26STRK',
+        'T27DECOR',
+        'T28DSCRL',
+        'T29DEDIT',
+        'T30DBLNK',
+        'P06UL',
+        'P07ULBLK'
+    )
+    'P' = @('P01ART', 'P02SCRL', 'P03CMD', 'P04ART', 'P05BLINK', 'P06UL', 'P07ULBLK')
 }
 
 $requested = @($batchTests[$Batch])
@@ -170,11 +180,21 @@ if ($Batch -eq 'C') {
     $lines.Add('- `T06DED2`, `T11FF`, `T11LOW`: intentional/format-specific differences; judge against the on-screen text.')
     $lines.Add('- `T15CURON`: cursor must be absent during the 200 blink lines and visible again after the clear.')
 }
+if ($Batch -eq 'D') {
+    $lines.Add('')
+    $lines.Add('Expected decoration build:')
+    $lines.Add('- `T25UL` / `T26STRK`: underline on font row 8 and strike on row 5, including spaces; SGR 24/29 clear them.')
+    $lines.Add('- `T27DECOR`: SGR 21 draws two lines on rows 6 and 8; SGR 0 clears all decorations.')
+    $lines.Add('- `T28DSCRL` / `T29DEDIT`: decorations move and erase with the glyphs.')
+    $lines.Add('- `T30DBLNK`: decoration blinks with the glyph; the blink-off page shows no line or text.')
+    $lines.Add('- `P06UL` / `P07ULBLK`: record ticks and compare with `P04ART` / `P05BLINK`.')
+}
 if ($Batch -eq 'P') {
     $lines.Add('')
     $lines.Add('Record the VDP ticks printed after each run:')
     $lines.Add('- `P01ART`, `P02SCRL`, `P03CMD`, `P04ART`, `P05BLINK`.')
     $lines.Add('- `P05BLINK` is the same art workload as `P04ART` with every line blinking.')
+    $lines.Add('- `P06UL` and `P07ULBLK` are the decorated forms of `P04ART` and `P05BLINK`.')
     $lines.Add('- Include CPU speed and video standard (PAL/NTSC) in the notes.')
 }
 if ($missing.Count -gt 0) {

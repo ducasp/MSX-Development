@@ -17,6 +17,8 @@ It has the following features:
 - Supports SGR 5/6/25 blink using V9938 page alternation. SGR 6 rapid blink
   uses the same 0.5 s hardware rate. The sprite cursor is hidden while blink
   is active and restored when the last blinking cell is cleared.
+- Supports SGR 4/24 underline, SGR 21 double underline and SGR 9/29
+  strike-through. Decorations include spaces and blink with the glyph.
 - Supports `?25l` and `?25h` cursor visibility.
 - Supports DEC Special Graphics (ACS) line drawing via `ESC(0`/`ESC(B)`,
   SGR `10`/`11` font selection, and gated `ESC)0` + SO/SI for older

@@ -11,6 +11,7 @@
       username/password authentication
     - Blink support is enabled by default; use b to disable it
     - MSX2ANSI DEC Special Graphics (ACS) line drawing
+    - MSX2ANSI underline, double underline and strike-through (SGR 4/21/24/9/29)
     - Support MSX 1 (why? not sure, but it does)
 
 # DESCRIPTION
@@ -49,23 +50,23 @@ c - turns off custom CP437 that is loaded ONLY when a MSX1 is detected
 
 The active profile controls these keys:
 
-| Profile | Select with | F1-F5 | HOME | INS | DEL | Default wrap |
-|---|---|---|---|---|---|---|
-| BBS ANSI | CTRL+SHIFT+F3 | `ESC[11~`..`ESC[15~` | `ESC[H` | `ESC[@` | `0x7F` | Immediate |
-| BBS XTERM | CTRL+SHIFT+F4 | `ESCOP`..`ESCOS`, `ESC[15~` | `ESCOH` | `ESC[2~` | `ESC[3~` | Immediate |
-| CYGWIN | CTRL+SHIFT+F5 | `ESC[[A`..`ESC[[E` | `ESC[1~` | `ESC[2~` | `ESC[3~` | Immediate |
+| Profile | Select with | F1-F5 | HOME | End | PgUp/PgDn | INS | DEL | Wrap | Tabs |
+|---|---|---|---|---|---|---|---|---|---|
+| BBS ANSI | CTRL+SHIFT+F3 | `ESC[11~`..`ESC[15~` | `ESC[H` | `ESC[K` | `ESC[V`/`ESC[U` | `ESC[@` | `0x7F` | Immediate | Fixed |
+| BBS XTERM | CTRL+SHIFT+F4 | `ESCOP`..`ESCOS`, `ESC[15~` | `ESCOH` | `ESCOF` | `ESC[5~`/`ESC[6~` | `ESC[2~` | `ESC[3~` | Immediate | Fixed |
+| LINUX | CTRL+SHIFT+F5 | `ESC[[A`..`ESC[[E` | `ESC[1~` | `ESC[4~` | `ESC[5~`/`ESC[6~` | `ESC[2~` | `ESC[3~` | Deferred | Custom |
 
-SSH starts in CYGWIN. All profiles start with deferred wrap off. If a program
-redraws incorrectly, press CTRL+F4 to turn deferred wrap on. Press it again to
-go back to immediate wrap.
+SSH starts in LINUX, with deferred wrap and custom tab stops. BBS ANSI and BBS
+XTERM use immediate wrap and fixed 8-column tabs. CTRL+F4 still toggles
+deferred/immediate wrap at runtime.
 
-In the CYGWIN profile, pressing CTRL+SHIFT+F5 sends:
+In the LINUX profile, pressing CTRL+SHIFT+F5 sends:
 
 ```sh
-export LANG=C; export LANGUAGE=en; export TERM=cygwin
+export LANG=C; export LANGUAGE=en; export TERM=linux
 ```
 
-Press it at a Linux shell prompt. SSH starts in CYGWIN, so the first press
+Press it at a Linux shell prompt. SSH starts in LINUX, so the first press
 sends the setup line. On a host where TERM is already correct, use this only
 when you need the locale setup.
 
@@ -78,8 +79,12 @@ their sequences.
 |---|---|
 | F1-F5 | Active profile's F1-F5 |
 | HOME | Home |
+| SHIFT+HOME | End |
+| SELECT+UP | Page Up |
+| SELECT+DOWN | Page Down |
 | INS | Insert |
 | DEL | Delete |
+| SHIFT+TAB | LINUX: `ESC Tab`; ANSI/XTERM: `ESC[Z` |
 | Arrows | Cursor keys |
 | SHIFT+F1-F5 | F6-F10 |
 | CTRL+SHIFT+F1/F2 | F11/F12 |
@@ -97,10 +102,11 @@ The client's own commands:
 | CTRL+F5 | Exit |
 | CTRL+SHIFT+F3 | BBS ANSI profile |
 | CTRL+SHIFT+F4 | BBS XTERM profile |
-| CTRL+SHIFT+F5 | Select CYGWIN; sends the setup line when active |
+| CTRL+SHIFT+F5 | Select LINUX; sends the setup line when active |
 
-HOME requires a keyboard with a HOME key. All other keys and CTRL combinations
-are sent unchanged. End, Page Up and Page Down are not bound.
+HOME requires a keyboard with a HOME key. END is SHIFT+HOME. Page Up and Page
+Down are SELECT+UP and SELECT+DOWN. All other keys and CTRL combinations are
+sent unchanged.
 
 By default, echo is OFF. If for some reason that do not work, you can press
 CTRL+F2 to change the current echo state.

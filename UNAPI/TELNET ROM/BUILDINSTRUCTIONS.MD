@@ -25,15 +25,20 @@ The following libraries and their headers are included:
 ***CURRENT BUILD NOTES (2026-12)***
 
 - Tested with SDCC 4.5.0 and SDCCCALL=1.
+- Build command, from `SOURCE\Telnet`, with SDCC 4.5.0 first on `PATH`:
+  `python .\Make\make.py Release clean all`
 - make.py finds hex2bin in PATH, then at C:\fusion-c\hex2bin.exe. Set the
   HEX2BIN environment variable to override the location.
 - The MSX2ANSI ROM library copies a 381-byte data block to 0xC002. The
-  TELNET ROM reserves 390 bytes (`btReservedMemory[390]`) and calls
-  `EnableBlink(1)` before `AnsiInit()`. The ACS charset state uses
-  `0xC180`-`0xC183`; `WrapPending`/`WrapMode` use `0xC184`/`0xC185`;
-  `AnsiInit` initializes all of them. The regular 16KB build still fits
-  with the current library; the key profiles, key mapping and wrap toggle
-  leave only about 86 bytes free, so check the map after any further change.
+  TELNET ROM reserves 410 bytes (`btReservedMemory[410]`, `0xC002`-`0xC19B`)
+  and calls `EnableBlink(1)` before `AnsiInit()`. Fixed state after the copy:
+  `BlinkEnabled` `0xC17F`, ACS `0xC180`-`0xC183`, `WrapPending`/`WrapMode`
+  `0xC184`/`0xC185`, `ScrollTop`/`ScrollBottom` `0xC186`/`0xC187`,
+  `AutoWrap` `0xC188`, `CustomTabs` `0xC189`, `TabStops` `0xC18A`-`0xC193`,
+  `TextDecor` `0xC194`. `AnsiInit` initializes all of them. The TERM=linux scroll/tab code no longer
+  fits the 16KB layout; v2.03 is a 32KB ROM at `0x4000`-`0xBFFF` with
+  `SET_PAGE_2 _ON`. The current code ends near `0x8590`, leaving page 2 mapped
+  for the remaining code and data.
 - The Z80 linker warns when the new-ABI C objects are linked with the
   marker-less `asm.lib`. `make.py` now tolerates only those conflict warnings
   when the IHX is produced; undefined globals and real linker errors still
@@ -43,10 +48,10 @@ The following libraries and their headers are included:
   too large for the 16 KB ROM now that MSX2ANSI includes blink support.
 - `make.py` runs `hex2bin` without `-l` and pads the result to `ROM_SIZE`.
   `hex2bin -l` starts its range at address 0, which drops the `AB` header at
-  0x8000 and produces an invalid ROM. If a ROM image exceeds `ROM_SIZE`,
+  0x4000 and produces an invalid ROM. If a ROM image exceeds `ROM_SIZE`,
   `make.py` fails instead of silently trimming it.
 - For a UNAPI-free ANSI test ROM, add `-DANSI_TEST` to
   `COMPILER_EXTRA_DIRECTIVES` and rebuild. `telnetrom.c` then uses a test
-  `main` that dumps the v2.02 banner, ruler, space field, colours,
+  `main` that dumps the v2.03 banner, ruler, space field, colours,
   attributes, ASCII map, the G0/G1 ACS box tests, and the SGR 10/11 ACS
   font-selection tests, then loops.

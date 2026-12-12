@@ -1,4 +1,4 @@
-# TELNET ROM v2.02
+# TELNET ROM v2.03
 
 (c)2019-2026 Oduvaldo Pavan Junior - ducasp@gmail.com
 
@@ -8,6 +8,24 @@ https://github.com/DamnedAngel/MSX-Templates-for-VisualStudio
 
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/R6R2BRGX6)
+
+# CHANGELOG v2.03 ROM
+    - Renamed the CYGWIN profile to LINUX and changed its setup line to
+      `export TERM=linux`. LINUX uses deferred wrap and custom tab stops;
+      BBS ANSI and BBS XTERM keep immediate wrap and fixed tabs.
+    - Added DECSTBM scroll regions, auto-wrap control and custom tabs through
+      the updated MSX2ANSI ROM library.
+    - SHIFT+TAB sends `ESC Tab` in LINUX and `ESC[Z` in the BBS profiles.
+    - SHIFT+HOME sends End, SELECT alone is consumed instead of sending
+      CTRL+X, and SELECT+UP/DOWN send Page Up/Page Down.
+    - Backspace sends `0x7F` in LINUX.
+    - Updated MSX2ANSI with underline, double underline and strike-through
+      (SGR 4/21/24/9/29), including decorated blink.
+    - Built as a 32 KB page-2 ROM (`0x4000`-`0xBFFF`, `SET_PAGE_2 _ON`);
+      reserves 410 bytes at `0xC002` for the MSX2ANSI ROM data block.
+    - UNAPI output is copied to page-safe `_DATA` buffers before sending, so
+      terminal-type, NAWS, key and setup strings are not corrupted when UNAPI
+      pages in page 1.
 
 # CHANGELOG v2.02 ROM
 
@@ -27,7 +45,7 @@ https://github.com/DamnedAngel/MSX-Templates-for-VisualStudio
 
     - Updated to MSX2ANSI v1.8 ROM library, including SGR 5/6 blink support
     - Calls EnableBlink(1) before AnsiInit()
-    - Reserves 390 bytes at 0xC002 for the MSX2ANSI ROM library data block
+    - Reserves 402 bytes at 0xC002 for the MSX2ANSI ROM library data block
     - Uses a compact sprintf and a build-time size check to keep the ROM
       within 16KB
     - Built with SDCC 4.5.0
@@ -317,20 +335,20 @@ BBS's or you can enter the server address and port if connecting to other server
 
 The active profile controls these keys:
 
-| Profile | Select with | F1-F5 | HOME | INS | DEL | Default wrap |
-|---|---|---|---|---|---|---|
-| BBS ANSI | CTRL+SHIFT+F3 | `ESC[11~`..`ESC[15~` | `ESC[H` | `ESC[@` | `0x7F` | Immediate |
-| BBS XTERM | CTRL+SHIFT+F4 | `ESCOP`..`ESCOS`, `ESC[15~` | `ESCOH` | `ESC[2~` | `ESC[3~` | Immediate |
-| CYGWIN | CTRL+SHIFT+F5 | `ESC[[A`..`ESC[[E` | `ESC[1~` | `ESC[2~` | `ESC[3~` | Immediate |
+| Profile | Select with | F1-F5 | HOME | End | PgUp/PgDn | INS | DEL | Wrap | Tabs |
+|---|---|---|---|---|---|---|---|---|---|
+| BBS ANSI | CTRL+SHIFT+F3 | `ESC[11~`..`ESC[15~` | `ESC[H` | `ESC[K` | `ESC[V`/`ESC[U` | `ESC[@` | `0x7F` | Immediate | Fixed |
+| BBS XTERM | CTRL+SHIFT+F4 | `ESCOP`..`ESCOS`, `ESC[15~` | `ESCOH` | `ESCOF` | `ESC[5~`/`ESC[6~` | `ESC[2~` | `ESC[3~` | Immediate | Fixed |
+| LINUX | CTRL+SHIFT+F5 | `ESC[[A`..`ESC[[E` | `ESC[1~` | `ESC[4~` | `ESC[5~`/`ESC[6~` | `ESC[2~` | `ESC[3~` | Deferred | Custom |
 
-The ROM starts in BBS ANSI. All profiles start with deferred wrap off. If a
-program redraws incorrectly, press CTRL+F4 to turn deferred wrap on. Press it
-again to go back to immediate wrap.
+The ROM starts in BBS ANSI. BBS ANSI and BBS XTERM use immediate wrap and fixed
+8-column tabs. LINUX uses deferred wrap and custom tab stops. CTRL+F4 still
+toggles deferred/immediate wrap at runtime.
 
-In the CYGWIN profile, pressing CTRL+SHIFT+F5 again sends:
+In the LINUX profile, pressing CTRL+SHIFT+F5 again sends:
 
 ```sh
-export LANG=C; export LANGUAGE=en; export TERM=cygwin
+export LANG=C; export LANGUAGE=en; export TERM=linux
 ```
 
 Press it at a Linux shell prompt. The first press only switches the profile.
@@ -344,8 +362,12 @@ their sequences.
 |---|---|
 | F1-F5 | Active profile's F1-F5 |
 | HOME | Home |
+| SHIFT+HOME | End |
+| SELECT+UP | Page Up |
+| SELECT+DOWN | Page Down |
 | INS | Insert |
 | DEL | Delete |
+| SHIFT+TAB | LINUX: `ESC Tab`; ANSI/XTERM: `ESC[Z` |
 | Arrows | Cursor keys |
 | SHIFT+F1-F5 | F6-F10 |
 | CTRL+SHIFT+F1/F2 | F11/F12 |
@@ -363,10 +385,11 @@ The client's own commands:
 | CTRL+F5 | Disconnect and return to the menu |
 | CTRL+SHIFT+F3 | BBS ANSI profile |
 | CTRL+SHIFT+F4 | BBS XTERM profile |
-| CTRL+SHIFT+F5 | Select CYGWIN; sends the setup line when active |
+| CTRL+SHIFT+F5 | Select LINUX; sends the setup line when active |
 
-HOME requires a keyboard with a HOME key. All other keys and CTRL combinations
-are sent unchanged. End, Page Up and Page Down are not bound.
+HOME requires a keyboard with a HOME key. END is SHIFT+HOME. Page Up and Page
+Down are SELECT+UP and SELECT+DOWN. All other keys and CTRL combinations are
+sent unchanged.
 
 ***KNOWN ISSUES***
 

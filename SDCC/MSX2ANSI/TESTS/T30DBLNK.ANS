@@ -1,0 +1,2 @@
+[2J[H[?25l[37mT30DBLNK - DECOR + BLINK[0m
+[2;1HSGR 5 with underline/strike must blink together[3;1H[4mSTATIC UNDERLINE[0m[5;1H[5;4mBLINK UNDERLINE[0m  [5;9mBLINK STRIKE[0m[7;1H[5;4;9mBLINK BOTH[0m[9;1H[5;21mBLINK DOUBLE[0m[11;1H[25mNO BLINK[0m  [0mPLAIN[13;1HThe decoration must blink with its glyph, not stay solid.

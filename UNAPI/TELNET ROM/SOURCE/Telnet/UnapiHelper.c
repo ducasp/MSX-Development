@@ -171,6 +171,10 @@ int sprintf(char *out, const char *format, ...)
 unapi_code_block helperCodeBlock;
 Z80_registers helperRegs; //auxiliary structure for asm function calling
 char chHelperString[128];
+// UNAPI pages page 1, so all outgoing data and DNS names must be copied
+// into _DATA before the implementation can read them.
+unsigned char ucTxSafe[64];
+unsigned char ucHostSafe[128];
 
 void Breath()
 {
@@ -188,7 +192,8 @@ unsigned char InitializeTCPIP ()
     int i;
 
     AnsiPrint("Looking for UNAPI Implementations...\r\n");
-    i = UnapiGetCount("TCP/IP");
+    strcpy(chHelperString, "TCP/IP");
+    i = UnapiGetCount(chHelperString);
     if(i==0)
     {
         AnsiPrint("Error, no TCP/IP Unapi found...\r\n");
@@ -263,27 +268,54 @@ unsigned char TxByte (unsigned char ucConnNumber, unsigned char uchByte)
 
 unsigned char TxData (unsigned char ucConnNumber, unsigned char * lpucData, unsigned int uiDataSize)
 {
+    unsigned char *lpSource = lpucData;
+    unsigned int uiRemaining = uiDataSize;
+
+    if (uiRemaining == 0)
+        return ERR_OK;
+
     do
     {
-        helperRegs.Words.DE = (int)lpucData;
-        helperRegs.UWords.HL = uiDataSize;
-        helperRegs.Bytes.C = 0;
-        helperRegs.Bytes.B = ucConnNumber;
+        unsigned int uiChunk = uiRemaining;
 
-        UnapiCall(&helperCodeBlock, TCPIP_TCP_SEND, &helperRegs, REGS_MAIN, REGS_MAIN);
-        if (helperRegs.Bytes.A == ERR_BUFFER)
-            Breath();
+        if (uiChunk > sizeof(ucTxSafe))
+            uiChunk = sizeof(ucTxSafe);
+
+        // The source may be a literal in page 1. Copy it to _DATA first,
+        // because TCPIP_TCP_SEND switches page 1 to the implementation.
+        memcpy(ucTxSafe, lpSource, uiChunk);
+
+        do
+        {
+            helperRegs.Words.DE = (int)ucTxSafe;
+            helperRegs.UWords.HL = uiChunk;
+            helperRegs.Bytes.C = 0;
+            helperRegs.Bytes.B = ucConnNumber;
+
+            UnapiCall(&helperCodeBlock, TCPIP_TCP_SEND, &helperRegs, REGS_MAIN, REGS_MAIN);
+            if (helperRegs.Bytes.A == ERR_BUFFER)
+                Breath();
+        }
+        while (helperRegs.Bytes.A == ERR_BUFFER);
+
+        if (helperRegs.Bytes.A != ERR_OK)
+            return helperRegs.Bytes.A;
+
+        lpSource += uiChunk;
+        uiRemaining -= uiChunk;
     }
-    while (helperRegs.Bytes.A == ERR_BUFFER);
+    while (uiRemaining != 0);
 
-    return helperRegs.Bytes.A;
+    return ERR_OK;
 }
 
 unsigned char ResolveDNS(unsigned char * uchHostString, unsigned char * ucIP)
 {
-    sprintf(chHelperString, "Resolving host (%s)...\r\n", uchHostString);
+    strncpy(ucHostSafe, (char*)uchHostString, sizeof(ucHostSafe) - 1);
+    ucHostSafe[sizeof(ucHostSafe) - 1] = 0;
+    sprintf(chHelperString, "Resolving host (%s)...\r\n", ucHostSafe);
     AnsiPrint(chHelperString);
-    helperRegs.Words.HL = (int)uchHostString;
+    helperRegs.Words.HL = (int)ucHostSafe;
     helperRegs.Bytes.B = 0;
     UnapiCall(&helperCodeBlock, TCPIP_DNS_Q, &helperRegs, REGS_MAIN, REGS_MAIN);
     if (helperRegs.Bytes.A != ERR_OK)

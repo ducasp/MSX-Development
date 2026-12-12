@@ -2,14 +2,28 @@
 
 (c)2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp
 
-This pack includes the TELNET binary and its readme file.
+This pack includes the TELNET binary, readme and manual.
 
-# TELNET v2.02
+# TELNET v2.03
 
 (c)2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp
 
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/R6R2BRGX6)
+
+# CHANGELOG v2.03
+    - Renamed the CYGWIN profile to LINUX and changed its setup line to
+      `export TERM=linux`. LINUX uses deferred wrap and custom tab stops;
+      BBS ANSI and BBS XTERM keep immediate wrap and fixed tabs.
+    - Added DECSTBM scroll regions, auto-wrap control and custom tabs through
+      the updated MSX2ANSI library.
+    - Updated MSX2ANSI with underline, double underline and strike-through
+      (SGR 4/21/24/9/29), including decorated blink.
+    - SHIFT+TAB now sends `ESC Tab` in LINUX (matching the Linux console
+      `kcbt`) and `ESC[Z` in the BBS profiles.
+    - SHIFT+HOME sends End, SELECT alone is consumed instead of sending
+      CTRL+X, and SELECT+UP/DOWN send Page Up/Page Down.
+    - Backspace sends `0x7F` in LINUX.
 
 # CHANGELOG v2.02
     - Added three terminal profiles: BBS ANSI, BBS XTERM and CYGWIN. BBS ANSI
@@ -361,20 +375,20 @@ telnet rainmaker.wunderground.com:23
 
 The active profile controls these keys:
 
-| Profile | Select with | F1-F5 | HOME | INS | DEL | Default wrap |
-|---|---|---|---|---|---|---|
-| BBS ANSI | CTRL+SHIFT+F3 | `ESC[11~`..`ESC[15~` | `ESC[H` | `ESC[@` | `0x7F` | Immediate |
-| BBS XTERM | CTRL+SHIFT+F4 | `ESCOP`..`ESCOS`, `ESC[15~` | `ESCOH` | `ESC[2~` | `ESC[3~` | Immediate |
-| CYGWIN | CTRL+SHIFT+F5 | `ESC[[A`..`ESC[[E` | `ESC[1~` | `ESC[2~` | `ESC[3~` | Immediate |
+| Profile | Select with | F1-F5 | HOME | End | PgUp/PgDn | INS | DEL | Wrap | Tabs |
+|---|---|---|---|---|---|---|---|---|---|
+| BBS ANSI | CTRL+SHIFT+F3 | `ESC[11~`..`ESC[15~` | `ESC[H` | `ESC[K` | `ESC[V`/`ESC[U` | `ESC[@` | `0x7F` | Immediate | Fixed |
+| BBS XTERM | CTRL+SHIFT+F4 | `ESCOP`..`ESCOS`, `ESC[15~` | `ESCOH` | `ESCOF` | `ESC[5~`/`ESC[6~` | `ESC[2~` | `ESC[3~` | Immediate | Fixed |
+| LINUX | CTRL+SHIFT+F5 | `ESC[[A`..`ESC[[E` | `ESC[1~` | `ESC[4~` | `ESC[5~`/`ESC[6~` | `ESC[2~` | `ESC[3~` | Deferred | Custom |
 
-TELNET starts in BBS ANSI. All profiles start with deferred wrap off. If a
-program redraws incorrectly, press CTRL+F4 to turn deferred wrap on. Press it
-again to go back to immediate wrap.
+TELNET starts in BBS ANSI. BBS ANSI and BBS XTERM use immediate wrap and fixed
+8-column tabs. LINUX uses deferred wrap and custom tab stops. CTRL+F4 still
+toggles deferred/immediate wrap at runtime.
 
-In the CYGWIN profile, pressing CTRL+SHIFT+F5 again sends:
+In the LINUX profile, pressing CTRL+SHIFT+F5 again sends:
 
 ```sh
-export LANG=C; export LANGUAGE=en; export TERM=cygwin
+export LANG=C; export LANGUAGE=en; export TERM=linux
 ```
 
 Press it at a Linux shell prompt. The first press only switches the profile.
@@ -388,8 +402,12 @@ their sequences.
 |---|---|
 | F1-F5 | Active profile's F1-F5 |
 | HOME | Home |
+| SHIFT+HOME | End |
+| SELECT+UP | Page Up |
+| SELECT+DOWN | Page Down |
 | INS | Insert |
 | DEL | Delete |
+| SHIFT+TAB | LINUX: `ESC Tab`; ANSI/XTERM: `ESC[Z` |
 | Arrows | Cursor keys |
 | SHIFT+F1-F5 | F6-F10 |
 | CTRL+SHIFT+F1/F2 | F11/F12 |
@@ -407,14 +425,15 @@ The client's own commands:
 | CTRL+F5 | Exit |
 | CTRL+SHIFT+F3 | BBS ANSI profile |
 | CTRL+SHIFT+F4 | BBS XTERM profile |
-| CTRL+SHIFT+F5 | Select CYGWIN; sends the setup line when active |
+| CTRL+SHIFT+F5 | Select LINUX; sends the setup line when active |
 
-HOME requires a keyboard with a HOME key. All other keys and CTRL combinations
-are sent unchanged. End, Page Up and Page Down are not bound.
+HOME requires a keyboard with a HOME key. END is SHIFT+HOME. Page Up and Page
+Down are SELECT+UP and SELECT+DOWN. All other keys and CTRL combinations are
+sent unchanged.
 
-On the remote side, use TERM=linux, or TERM=cygwin if your system provides it,
-so curses programs read the same key codes. TERM=ansi expects different
-F-key codes and may ignore them. BBS ANSI and BBS XTERM do not need terminfo.
+On the remote side, use `TERM=linux` for the LINUX profile so curses programs
+read the same key codes. TERM=ansi expects different F-key codes and may
+ignore them. BBS ANSI and BBS XTERM do not need terminfo.
 
 By default, echo is ON when the server does not negotiate echo, and it follows
 the server's negotiation request. If that does not work, press CTRL+F2 to

@@ -37,6 +37,26 @@ Usage examples:
 - TELNET ROM (ROM library):
   https://github.com/ducasp/MSX-Development/tree/master/UNAPI/TELNET%20ROM
 
+# MSX2ANSI v1.10:
+
+This version adds underline and strike-through text decorations.
+
+- SGR `4` enables a single underline on font row 8 (1-based), SGR `24` clears
+  it. SGR `21` selects a double underline on rows 6 and 8. SGR `9` enables a
+  strike-through on row 5 and SGR `29` clears it. SGR `0` clears everything.
+- Decorations are drawn for spaces as well as glyphs, so underline runs stay
+  continuous across word gaps. They combine with colour, bright colours,
+  reverse video and bold.
+- Blink and decoration combine: the glyph and its decoration blink together,
+  and the blink-off page contains no stray underline or strike line.
+- The state is one byte, `TextDecor` (bit 0 underline, bit 1 double underline,
+  bit 2 strike-through). The ROM variant places it at `0xC194`; the RAM
+  library keeps it in its normal data block.
+- `T25UL`, `T26STRK`, `T27DECOR`, `T28DSCRL`, `T29DEDIT` and `T30DBLNK` cover
+  the feature, scrolling, editing and blink. `P06UL` and `P07ULBLK` (the
+  8.3 name for the underline+blink workload) are the decoration performance
+  workloads; see `TESTS/PERF_BASELINE.MD`.
+
 # MSX2ANSI v1.9:
 
 This version adds DEC Special Graphics (ACS) line-drawing support. The suite
@@ -56,7 +76,7 @@ now has 57 tests.
   strings.
 - `AnsiInit` clears the charset state. In the ROM variant the four state bytes
   are at `0xC180`-`0xC183`, outside the copied data block but inside the
-  390-byte reservation. `BlinkEnabled` remains at `0xC17F`.
+  410-byte reservation. `BlinkEnabled` remains at `0xC17F`.
 - `T16ACS.ANS` covers G0, gated G1/SO-SI, both resets, and the return of the
   low CP437 glyphs. `T17SGR.ANS` covers SGR 10/11 and the `0;10` reset order.
 
@@ -91,14 +111,16 @@ reverse-index and deferred-wrap cases.
   safe handling of 38/48 extended colors, SU/SD cursor refresh, and a safe
   default callback.
 
-The ROM variant copies a 381-byte RAM data block to `0xC002`. Reserve 390
-bytes there (`0xC002`-`0xC187`); the block itself ends at `0xC17E`.
+The ROM variant copies a 381-byte RAM data block to `0xC002`. Reserve 410
+bytes there (`0xC002`-`0xC19B`); the block itself ends at `0xC17E`.
 `BlinkEnabled` is at `0xC17F`, the ACS charset state is at `0xC180`-`0xC183`,
-and the deferred-wrap state is at `0xC184`/`0xC185`; they are outside the
-copied block and inside the reservation. `AnsiInit` clears the ACS and wrap
-state. Call `EnableBlink` before `AnsiInit` in ROM builds; if it is never
-called, the blink value is not initialized and the library does not guarantee
-blink on or off. The TELNET ROM example reserves the full 390 bytes.
+the deferred-wrap state is at `0xC184`/`0xC185`, the scroll region and tab
+state are at `0xC186`-`0xC193`, and `TextDecor` is at `0xC194`. They are
+outside the copied block and inside the reservation. `AnsiInit` clears the
+ACS, wrap and decoration state. Call `EnableBlink` before `AnsiInit` in ROM
+builds; if it is never called, the blink value is not initialized and the
+library does not guarantee blink on or off. The TELNET ROM example reserves
+the full 410 bytes.
 
 # MSX2ANSI v1.7: 
 

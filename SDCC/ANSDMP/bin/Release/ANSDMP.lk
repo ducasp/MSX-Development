@@ -1,18 +1,20 @@
 -mjwx
--i bin\Release\ANSDMP.ihx
+-i C:\Users\Duca\AppData\Local\Temp\opencode\ansdmp-build\ANSDMP.ihx
 -b _CODE = 0x0180
 -b _DATA = 0x0000
--l ..\fusion-c\lib\fusion.lib
--l ..\fusion-c\lib\asm.lib
--l ..\fusion-c\lib\msx2ansi.lib
-..\fusion-c\include\crt0_msxdos_advanced.rel
-obj\Release\src\ANSDMP.rel
-obj\Release\src\print.rel
-obj\Release\src\_itoa.rel
-obj\Release\src\modunsigned.rel
-obj\Release\src\divunsigned.rel
-obj\Release\src\_ltoa.rel
-obj\Release\src\_divulong.rel
-obj\Release\src\_modulong.rel
+-k C:\Program Files\SDCC\bin\..\lib\z80
+-l C:\fusion-c\fusion-c\lib\msx2ansi.lib
+-l C:\fusion-c\fusion-c\lib\fusion.lib
+-l C:\fusion-c\fusion-c\lib\asm.lib
+-l z80
+C:\fusion-c\fusion-c\include\crt0_msxdos_advanced.rel
+C:\Users\Duca\AppData\Local\Temp\opencode\ansdmp-build\ANSDMP.rel
+C:\Users\Duca\AppData\Local\Temp\opencode\ansdmp-build\print.rel
+C:\Users\Duca\AppData\Local\Temp\opencode\ansdmp-build\_itoa.rel
+C:\Users\Duca\AppData\Local\Temp\opencode\ansdmp-build\_ltoa.rel
+C:\Users\Duca\AppData\Local\Temp\opencode\ansdmp-build\divunsigned.rel
+C:\Users\Duca\AppData\Local\Temp\opencode\ansdmp-build\modunsigned.rel
+C:\Users\Duca\AppData\Local\Temp\opencode\ansdmp-build\_divulong.rel
+C:\Users\Duca\AppData\Local\Temp\opencode\ansdmp-build\_modulong.rel
 
 -e

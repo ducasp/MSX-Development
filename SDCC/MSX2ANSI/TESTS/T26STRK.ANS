@@ -1,0 +1,2 @@
+[2J[H[?25l[37mT26STRK - STRIKE-THROUGH[0m
+[2;1HSGR 9 / 29, spaces, colour and reverse[3;1H[9mSTRIKE SAMPLE[29m  normal[4;1H[9mON[29m OFF  [9mSPACES:        [0m[5;1H[31;9mRED STRIKE[0m  [32;9mGREEN[0m[6;1H[7;9mREVERSE STRIKE[0m  [1;9mBOLD STRIKE[0m[7;1H[9mASCII: ABC xyz 0123[0m[9;1H[4mUNDERLINE ONLY[0m  [4;9mBOTH[0m[11;1HStrike-through must sit on font row 5 (1-based).

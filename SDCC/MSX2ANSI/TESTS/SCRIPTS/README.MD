@@ -20,9 +20,9 @@ Use the `openMSXDebug` skill only when a failure needs emulator-level triage.
 
 ## Baseline (current build)
 
-The suite now has **55** tests: the 44 existing tests, five Batch A/B feature
-tests, three blink-scroll tests, the blink-cursor restore test, and `P05BLINK`.
-The already-run existing baseline is:
+The suite now has **73** `.ANS` files: 66 functional/scroll/blink/ACS/
+decoration tests and 7 performance workloads (`P01ART`-`P07ULBLK`). The
+already-run existing baseline is:
 
 ```text
 SDCC\BIN\BASELINE-baseline\
@@ -31,7 +31,7 @@ SDCC\BIN\BASELINE-baseline\
 The five new tests have their own current-build baseline bundle:
 
 ```powershell
-.\check_ans.ps1 -TestsDir .. -ExpectedCount 55
+.\check_ans.ps1 -TestsDir .. -ExpectedCount 73
 .\prepare_batch.ps1 -Batch NEW -Label baseline
 ```
 
@@ -87,8 +87,9 @@ needed for an unexpected visual result.
 - `NEW` — only the five new tests (`T09BRFG`, `T09BRBG`, `T13CURS`, `T07RVS`, `T14STR`).
 - `A` — bright SGR, cursor visibility, and small parser checks.
 - `B` — reverse-video colour semantics.
-- `C` — remaining functional regression: colour/reset closure, corrected BDL/BIG tests, erase/edit/scroll/control, wrap baseline, and blink cursor restore.
-- `P` — performance baselines (`P01ART`–`P05BLINK`).
+- `C` - remaining functional regression: colour/reset closure, corrected BDL/BIG tests, erase/edit/scroll/control, wrap baseline, and blink cursor restore.
+- `D` - underline/strike-through, double underline, scroll/edit interaction, blink decoration, and the P06UL/P07ULBLK workloads.
+- `P` - performance baselines (`P01ART`-`P07ULBLK`).
 
 New test names that are not present are skipped until their `.ANS` files exist.
 
@@ -98,4 +99,4 @@ New test names that are not present are skipped until their `.ANS` files exist.
   appears after the key and it returns to MSX-DOS.
 - `T06DED2`, `T11FF`, and `T11LOW` are intentional/format-specific differences.
 - `T08B16` needs the TELNET callback test for full validation.
-- Performance files (`P01ART`-`P05BLINK`) record tick counts as before/after data.
+- Performance files (`P01ART`-`P07ULBLK`) record tick counts as before/after data.
