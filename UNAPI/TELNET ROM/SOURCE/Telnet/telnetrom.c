@@ -2,7 +2,7 @@
 --
 -- telnetrom.c
 --   Simple TELNET client using UNAPI for MSX.
---   Revision 2.03
+--   Revision 2.10
 --
 -- Copyright (c) 2019 - 2026 Oduvaldo Pavan Junior ( ducasp@gmail.com )
 -- All rights reserved.
@@ -286,7 +286,7 @@ void main(void)
     AnsiInit();
 
     AnsiPrint("\x1b[2J\x1b[H");
-    AnsiPrint("\x1b[31m> MSX UNAPI TELNET ROM Client v2.03 <\x1b[0m\r\n");
+    AnsiPrint("\x1b[31m> MSX UNAPI TELNET ROM Client v2.10 <\x1b[0m\r\n");
     AnsiPrint(" (c) 2026 Oduvaldo Pavan Junior - ducasp@gmail.com\r\n\r\n");
 
     AnsiPrint("Ruler:\r\n");
@@ -294,12 +294,12 @@ void main(void)
     AnsiPrint("01234567890123456789012345678901234567890123456789012345678901234567890123456789\r\n\r\n");
 
     AnsiPrint("Banner again:\r\n");
-    AnsiPrint("> MSX UNAPI TELNET ROM Client v2.03 <\r\n");
+    AnsiPrint("> MSX UNAPI TELNET ROM Client v2.10 <\r\n");
     AnsiPrint(" (c) 2026 Oduvaldo Pavan Junior - ducasp@gmail.com\r\n\r\n");
 
     AnsiPrint("Spaces between words:\r\n");
     AnsiPrint("one two three four five six seven eight nine ten\r\n");
-    AnsiPrint("> MSX UNAPI TELNET ROM Client v2.03 <\r\n\r\n");
+    AnsiPrint("> MSX UNAPI TELNET ROM Client v2.10 <\r\n\r\n");
 
     AnsiPrint("Space field: [");
     for (i = 0; i < 78; ++i)

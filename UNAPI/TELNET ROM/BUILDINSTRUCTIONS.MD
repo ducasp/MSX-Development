@@ -36,8 +36,8 @@ The following libraries and their headers are included:
   `0xC184`/`0xC185`, `ScrollTop`/`ScrollBottom` `0xC186`/`0xC187`,
   `AutoWrap` `0xC188`, `CustomTabs` `0xC189`, `TabStops` `0xC18A`-`0xC193`,
   `TextDecor` `0xC194`. `AnsiInit` initializes all of them. The TERM=linux scroll/tab code no longer
-  fits the 16KB layout; v2.03 is a 32KB ROM at `0x4000`-`0xBFFF` with
-  `SET_PAGE_2 _ON`. The current code ends near `0x8590`, leaving page 2 mapped
+  fits the 16KB layout; v2.10 is a 32KB ROM at `0x4000`-`0xBFFF` with
+  `SET_PAGE_2 _ON`. The current code ends near `0x85A0`, leaving page 2 mapped
   for the remaining code and data.
 - The Z80 linker warns when the new-ABI C objects are linked with the
   marker-less `asm.lib`. `make.py` now tolerates only those conflict warnings
@@ -52,6 +52,6 @@ The following libraries and their headers are included:
   `make.py` fails instead of silently trimming it.
 - For a UNAPI-free ANSI test ROM, add `-DANSI_TEST` to
   `COMPILER_EXTRA_DIRECTIVES` and rebuild. `telnetrom.c` then uses a test
-  `main` that dumps the v2.03 banner, ruler, space field, colours,
+  `main` that dumps the v2.10 banner, ruler, space field, colours,
   attributes, ASCII map, the G0/G1 ACS box tests, and the SGR 10/11 ACS
   font-selection tests, then loops.

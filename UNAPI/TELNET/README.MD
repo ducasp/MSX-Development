@@ -1,9 +1,16 @@
-# TELNET v2.03
+# TELNET v2.10
 
 (c)2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp
 
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/R6R2BRGX6)
+
+# CHANGELOG v2.10
+    - LINUX profile setup now also sets `NCURSES_GPM_TERMS=` to an empty
+      value. With `TERM=linux`, ncurses can attach to a host GPM daemon.
+      On a remote pty that can leave htop waiting for input, so the screen
+      does not refresh until a key is pressed. Hosts without GPM are
+      unaffected.
 
 # CHANGELOG v2.03
     - Renamed the CYGWIN profile to LINUX and changed its setup line to
@@ -382,10 +389,12 @@ toggles deferred/immediate wrap at runtime.
 In the LINUX profile, pressing CTRL+SHIFT+F5 again sends:
 
 ```sh
-export LANG=C; export LANGUAGE=en; export TERM=linux
+export LANG=C; export LANGUAGE=en; export TERM=linux; export NCURSES_GPM_TERMS=
 ```
 
 Press it at a Linux shell prompt. The first press only switches the profile.
+The empty `NCURSES_GPM_TERMS` disables ncurses's GPM mouse support for the
+session; hosts without GPM ignore it.
 
 ## Special keys
 

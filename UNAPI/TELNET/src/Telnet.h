@@ -2,7 +2,7 @@
 --
 -- telnet.h
 --   Simple TELNET client using UNAPI for MSX.
---   Revision 2.03
+--   Revision 2.10
 --
 -- Requires SDCC and Fusion-C library to compile
 -- Copyright (c) 2019-2026 Oduvaldo Pavan Junior ( ducasp@gmail.com )
@@ -106,11 +106,11 @@ const char ucUsage[] = "Usage: telnet <server[:port]> [a] [b] [r] [o] [c]\r\n\r\
 
 //Versions
 #ifndef AO_FOSSIL_ADAPTER
-const char ucSWInfo[] = "> MSX UNAPI TELNET Client v2.03 <\r\n (c) 2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp\r\n\r\n";
-const char ucSWInfoANSI[] = "\x1b[31m> MSX UNAPI TELNET Client v2.03 <\r\n (c) 2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp\x1b[0m\r\n";
+const char ucSWInfo[] = "> MSX UNAPI TELNET Client v2.10 <\r\n (c) 2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp\r\n\r\n";
+const char ucSWInfoANSI[] = "\x1b[31m> MSX UNAPI TELNET Client v2.10 <\r\n (c) 2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp\x1b[0m\r\n";
 #else
-const char ucSWInfo[] = "> MSX BaDCaT ANSI Terminal v2.03 <\r\n (c) 2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp\r\n Contributor: Andres Ortiz\r\n\r\n";
-const char ucSWInfoANSI[] = "\x1b[37m> MSX BaDCaT ANSI Terminal v2.03 <\r\n\x1b[31m (c) 2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp\r\nContributor: Andres Ortiz\r\n\r\n";
+const char ucSWInfo[] = "> MSX BaDCaT ANSI Terminal v2.10 <\r\n (c) 2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp\r\n Contributor: Andres Ortiz\r\n\r\n";
+const char ucSWInfoANSI[] = "\x1b[37m> MSX BaDCaT ANSI Terminal v2.10 <\r\n\x1b[31m (c) 2019-2026 Oduvaldo Pavan Junior / Piter Punk / JCCyC - github.com/ducasp\r\nContributor: Andres Ortiz\r\n\r\n";
 unsigned char serialmode = 0;
 #endif
 const char ucCursor_Up[] = "\x1b[A";
@@ -139,7 +139,7 @@ const char ucKey_PgDnAnsi[] = "\x1b[U";
 const char ucKey_F11[] = "\x1b[23~";
 const char ucKey_F12[] = "\x1b[24~";
 // Sent when CTRL+SHIFT+F5 is pressed while already in the LINUX profile
-const char ucLinuxSetup[] = "export LANG=C; export LANGUAGE=en; export TERM=linux\r";
+const char ucLinuxSetup[] = "export LANG=C; export LANGUAGE=en; export TERM=linux; export NCURSES_GPM_TERMS=\r";
 // What F1-F10 send, as in the Linux console. They go into FNKSTR, so the
 // BIOS puts them in the key buffer, and SHIFT+F1-F5 give F6-F10 as on any MSX.
 const char ucFnKeySeq[10][6] = {"\x1b[[A", "\x1b[[B", "\x1b[[C", "\x1b[[D", "\x1b[[E",

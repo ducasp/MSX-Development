@@ -1,8 +1,6 @@
 TELNET MANUAL
 =============
 
-MSX UNAPI TELNET Client v2.03
-
 INDEX
   1. Capabilities
   2. Profiles

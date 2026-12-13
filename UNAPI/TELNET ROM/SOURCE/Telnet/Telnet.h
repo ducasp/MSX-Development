@@ -2,7 +2,7 @@
 --
 -- telnet.h
 --   Simple TELNET client using UNAPI for MSX.
---   Revision 2.03 for ROM
+--   Revision 2.10 for ROM
 --
 -- Copyright (c) 2019-2026 Oduvaldo Pavan Junior ( ducasp@gmail.com )
 -- All rights reserved.
@@ -112,14 +112,14 @@ const char ucKey_PgDnAnsi[] = "\x1b[U";
 const char ucKey_F11[] = "\x1b[23~";
 const char ucKey_F12[] = "\x1b[24~";
 // Sent when CTRL+SHIFT+F5 is pressed while already in the LINUX profile
-const char ucLinuxSetup[] = "export LANG=C; export LANGUAGE=en; export TERM=linux\r";
+const char ucLinuxSetup[] = "export LANG=C; export LANGUAGE=en; export TERM=linux; export NCURSES_GPM_TERMS=\r";
 // What F1-F10 send, as in the Linux console. They go into FNKSTR, so the
 // BIOS puts them in the key buffer, and SHIFT+F1-F5 give F6-F10 as on any MSX.
 const char ucFnKeySeq[10][6] = {"\x1b[[A", "\x1b[[B", "\x1b[[C", "\x1b[[D", "\x1b[[E",
                                 "\x1b[17~", "\x1b[18~", "\x1b[19~", "\x1b[20~", "\x1b[21~"};
 
 //Versions
-const char ucSWInfoANSI[] = "\x1b[31m> MSX UNAPI TELNET ROM Client v2.03 <\r\n (c) 2026 Oduvaldo Pavan Junior - ducasp@gmail.com\x1b[0m\r\n\r\nWhile connected press:\r\nCTRL+F2 - Change echo settings\r\nCTRL+F3 - Toggle Cr or Cr/Lf\r\nCTRL+F4 - Toggle deferred/immediate wrap\r\nCTRL+F5 - Disconnect and return to main menu\r\n\r\n";
+const char ucSWInfoANSI[] = "\x1b[31m> MSX UNAPI TELNET ROM Client v2.10 <\r\n (c) 2026 Oduvaldo Pavan Junior - ducasp@gmail.com\x1b[0m\r\n\r\nWhile connected press:\r\nCTRL+F2 - Change echo settings\r\nCTRL+F3 - Toggle Cr or Cr/Lf\r\nCTRL+F4 - Toggle deferred/immediate wrap\r\nCTRL+F5 - Disconnect and return to main menu\r\n\r\n";
 const char ucOptionMenu[] = "1 - Connect to HispaMSX BBS\r\n2 - Connect to Sotano MSX BBS\r\n3 - Connect to Terra Brasilis BBS\r\n4 - Enter server name and port to connect to\r\n\r\n";
 
 // Leave this here and do not allocate anything not constant before this, so SDCC will allocate

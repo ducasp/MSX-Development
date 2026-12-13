@@ -1,8 +1,6 @@
 SSH MANUAL
 ==========
 
-MSX UNAPI SSH PTY Client v1.00
-
 INDEX
   1. Capabilities
   2. Profiles

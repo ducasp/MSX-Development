@@ -1,8 +1,6 @@
 TELNET ROM MANUAL
 =================
 
-MSX UNAPI TELNET ROM Client v2.03
-
 INDEX
   1. Capabilities
   2. Profiles

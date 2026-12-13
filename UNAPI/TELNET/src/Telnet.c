@@ -3,7 +3,7 @@
 -- telnet.c
 --   Simple TELNET client using UNAPI for MSX.
 --   Also supports Andres Ortiz ESP8266 BaDCaT modem
---   Revision 2.03
+--   Revision 2.10
 --
 -- Requires SDCC and Fusion-C library to compile
 -- Copyright (c) 2019 - 2026 Oduvaldo Pavan Junior ( ducasp@gmail.com )
