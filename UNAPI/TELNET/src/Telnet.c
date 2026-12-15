@@ -39,6 +39,7 @@
 */
 #include "Telnet.h"
 #include "print.h"
+#include "../../fusion-c/header/io.h"
 #include "../../fusion-c/header/msx2ansi.h"
 #ifndef AO_FOSSIL_ADAPTER
 #include "UnapiHelper.h"
@@ -529,6 +530,11 @@ int main(char** argv, int argc)
     unsigned char ucKeyLen, ucSeqLen, ucFnKey, i;
     unsigned char ucMSXType;
     unsigned int uiChrDestRamAddr;
+
+    /* Initialize Fusion-C's DOS version before any file operation.
+       The first _iopen path otherwise calls _prep_fcbs with DE still
+       holding the DOS version and writes zero into program memory. */
+    (void)GetOSVersion();
 
     //we detect if enter was hit to avoid popping up protocol selection if transmit binary command is received in initial negotiations
     ucEnterHit = 0;

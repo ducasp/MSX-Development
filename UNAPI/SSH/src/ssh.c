@@ -35,6 +35,7 @@
 */
 #include "ssh.h"
 #include "print.h"
+#include "../../fusion-c/header/io.h"
 #include "../../fusion-c/header/msx2ansi.h"
 #include "UnapiHelper.h"
 #include "XYMODEM.h"
@@ -300,6 +301,11 @@ int main(char** argv, int argc)
     unsigned char ucHostKeyVerification;
     unsigned char *ucRcvDataMemoryTmp, *ucPromptStringTmp;
     unsigned char ucAnonymous,ucInteractive, ucPubKey, ucPrompts, ucPrompts2, ucState, ucInteractiveFail, ucPromptResponseEcho;
+
+    /* Initialize Fusion-C's DOS version before any file operation.
+       The first _iopen path otherwise calls _prep_fcbs with DE still
+       holding the DOS version and writes zero into program memory. */
+    (void)GetOSVersion();
 
     //we detect if enter was hit to avoid popping up protocol selection if transmit binary command is received in initial negotiations
     ucEnterHit = 0;
