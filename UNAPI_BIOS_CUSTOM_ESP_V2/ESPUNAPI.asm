@@ -310,7 +310,7 @@ SCAN_MAX_PAGE_SIZE      equ 8
 ;--- TCP-IP Functions
 MAX_FN:                 equ 29
 ;--- SSH Functions
-MAX_FN_S:               equ 11
+MAX_FN_S:               equ 19
 
 ;--- TCP/IP UNAPI error codes:
 ERR_OK:                 equ 0
@@ -2520,6 +2520,14 @@ FN_8_S:                 dw  SSH_WIN_SIZE
 FN_9_S:                 dw  SSH_AUTH_GET_CHALLENGE
 FN_10_S:                dw  SSH_AUTH_RESPOND
 FN_11_S:                dw  SSH_ADD_KNOWN_HOST
+FN_12_S:                dw  SSH_KEY_GEN
+FN_13_S:                dw  SSH_KEY_EXPORT
+FN_14_S:                dw  SSH_KEY_IMPORT
+FN_15_S:                dw  SSH_KEY_INFO
+FN_16_S:                dw  SSH_SCP_OPEN
+FN_17_S:                dw  SSH_SCP_READ
+FN_18_S:                dw  SSH_SCP_WRITE
+FN_19_S:                dw  SSH_SCP_CLOSE
 
 ;========================
 ;===  Functions code  ===
@@ -4518,6 +4526,407 @@ SSH_ADD_KNOWN_HOST_ST2.1:
     ret
 
 ;=========================
+;===    SSH_KEY_GEN     ===
+;=========================
+;Generate a new SSH key pair.
+;
+;Input:  A  = 12
+;Output: A  = Error code
+SSH_KEY_GEN:
+    set 7,a                         ; ESP SSH commands start at #80
+    SEND_DATA                       ; Send the command
+    xor a
+    SEND_DATA                       ; Send the command size msb
+    SEND_DATA                       ; Send the command size lsb (0)
+    ; Now wait up to 600 ticks to get response
+    ld  hl,600
+    call    SETCOUNTER
+SSH_KEY_GEN_ST1:
+    CHECK_DATA
+    jr  nz,SSH_KEY_GEN_ST1.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_KEY_GEN_ST1
+SSH_KEY_GEN_ST1.1:
+    ; nz, check the data
+    RECEIVE_DATA
+    cp  #8c                         ; Is response of our command?
+    jr  nz,SSH_KEY_GEN_ST1
+    ; now get return code, if return code other than 0, it is finished
+SSH_KEY_GEN_RC:
+    CHECK_DATA
+    jr  nz,SSH_KEY_GEN_RC.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_KEY_GEN_RC
+SSH_KEY_GEN_RC.1:
+    ; nz, discard
+    RECEIVE_DATA
+    or  a                           ; 0?
+    ret nz                          ; if not, done
+    ; next two bytes are size bytes, don't care, it is 0
+    ld  b,2
+SSH_KEY_GEN_ST2:
+    CHECK_DATA
+    jr  nz,SSH_KEY_GEN_ST2.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_KEY_GEN_ST2
+SSH_KEY_GEN_ST2.1:
+    ; nz, discard
+    RECEIVE_DATA
+    dec b
+    jr  nz,SSH_KEY_GEN_ST2
+    ; done, no return data other than return code
+    xor a
+    ret
+
+;=========================
+;===   SSH_KEY_EXPORT   ===
+;=========================
+;Export SSH key data.
+;
+;Input:  A  = 13
+;        B  = What to export (0/1/2)
+;        DE = Output buffer address
+;        HL = Max data per chunk
+;Output: A  = Error code
+;        BC = Number of bytes written
+;        H  = Status flags (bit 0 = last block)
+SSH_KEY_EXPORT:
+    ex  de,hl
+    call    SETWORD                 ; Save output buffer address
+    ex  de,hl
+    ld  a,#8d
+    SEND_DATA                       ; Send the command
+    xor a
+    SEND_DATA                       ; Send the command size msb
+    ld  a,3
+    SEND_DATA                       ; Send the command size lsb
+    ld  a,b
+    SEND_DATA                       ; Send B (what to export)
+    ld  a,l
+    SEND_DATA                       ; Send max data LSB
+    ld  a,h
+    SEND_DATA                       ; Send max data MSB
+    ; Now wait up to 600 ticks to get response
+    ld  hl,600
+    call    SETCOUNTER
+SSH_KEY_EXPORT_ST1:
+    CHECK_DATA
+    jr  nz,SSH_KEY_EXPORT_ST1.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_KEY_EXPORT_ST1
+SSH_KEY_EXPORT_ST1.1:
+    ; nz, check the data
+    RECEIVE_DATA
+    cp  #8d                        ; Is response of our command?
+    jr  nz,SSH_KEY_EXPORT_ST1
+    ; At this point, all data is being buffered in ESP
+    di
+    ld  hl,30
+    call    SETCOUNTER
+    ei
+    ; now get return code, if return code other than 0, it is finished
+SSH_KEY_EXPORT_RC:
+    CHECK_DATA
+    jr  nz,SSH_KEY_EXPORT_RC.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_KEY_EXPORT_RC
+SSH_KEY_EXPORT_RC.1:
+    ; nz, discard
+    RECEIVE_DATA
+    or  a                           ; 0?
+    ret nz                          ; if not, done
+    ; next two bytes are response size, save to HL
+SSH_KEY_EXPORT_SIZE_A:
+    CHECK_DATA
+    jr  nz,SSH_KEY_EXPORT_SIZE_A.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_KEY_EXPORT_SIZE_A
+SSH_KEY_EXPORT_SIZE_A.1:
+    RECEIVE_DATA
+    ld  h,a
+SSH_KEY_EXPORT_SIZE_B:
+    CHECK_DATA
+    jr  nz,SSH_KEY_EXPORT_SIZE_B.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_KEY_EXPORT_SIZE_B
+SSH_KEY_EXPORT_SIZE_B.1:
+    RECEIVE_DATA
+    ld  l,a                         ; HL = response size (unused)
+    ; Read BC bytes written (LSB then MSB)
+SSH_KEY_EXPORT_BC_L:
+    CHECK_DATA
+    jr  nz,SSH_KEY_EXPORT_BC_L.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_KEY_EXPORT_BC_L
+SSH_KEY_EXPORT_BC_L.1:
+    RECEIVE_DATA
+    ld  c,a
+SSH_KEY_EXPORT_BC_H:
+    CHECK_DATA
+    jr  nz,SSH_KEY_EXPORT_BC_H.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_KEY_EXPORT_BC_H
+SSH_KEY_EXPORT_BC_H.1:
+    RECEIVE_DATA
+    ld  b,a                         ; BC = bytes written
+    ; Read H flags
+SSH_KEY_EXPORT_HF:
+    CHECK_DATA
+    jr  nz,SSH_KEY_EXPORT_HF.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_KEY_EXPORT_HF
+SSH_KEY_EXPORT_HF.1:
+    RECEIVE_DATA
+    push    af                      ; Save H flags on stack
+    ; Now receive BC bytes of data into buffer
+    call    BCBACKUP                ; save BC (bytes written count)
+    ld  a,b
+    or  c
+    jr  z,SSH_KEY_EXPORT_NODATA    ; if 0 bytes, skip receive
+    push    bc                      ; push BC for loop counter
+    call    GETWORD                 ; HL = output buffer address
+    pop     de                      ; DE = bytes to receive
+    ; Grauw Optimized 16 bit loop, regular receive only
+    ld  b,e                         ; B = LSB of count
+    dec de
+    inc d                           ; D = MSB+1
+    if USE_MEM_IO = 0
+    ld  c,IN_DATA_PORT
+    endif
+SSH_KEY_EXPORT_RCV:
+    CHECK_DATA
+    jr  nz,SSH_KEY_EXPORT_RCV.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_KEY_EXPORT_RCV
+SSH_KEY_EXPORT_RCV.1:
+    if USE_MEM_IO = 0
+    ini
+    else
+    ld  a,(MEM_IN_DATA_PORT)
+    ld  (hl),a
+    inc hl
+    dec b
+    endif
+    jr  nz,SSH_KEY_EXPORT_RCV
+    dec d
+    jr  nz,SSH_KEY_EXPORT_RCV
+SSH_KEY_EXPORT_NODATA:
+    call    BCRESTORE               ; restore BC = bytes written
+    pop     hl                      ; H = status flags, L = don't care
+    xor a                           ; A = 0 (OK)
+    ret
+
+;=========================
+;===   SSH_KEY_IMPORT   ===
+;=========================
+;Import SSH key data.
+;
+;Input:  A  = 14
+;        C  = Control flags (bit 0 = last block)
+;        DE = Address of input data
+;        HL = Data length
+;Output: A  = Error code
+SSH_KEY_IMPORT:
+    push    hl                      ; save original data length
+    ld  a,#8e
+    SEND_DATA                       ; Send the command
+    ; total size = 3 (C + HL overhead) + HL (data)
+    pop     hl                      ; restore data length
+    push    hl                      ; save again
+    ld  a,3
+    add a,l
+    ld  l,a
+    jr  nc,SSH_KEY_IMPORT_SIZE
+    inc h
+SSH_KEY_IMPORT_SIZE:
+    ld  a,h
+    SEND_DATA                       ; Send total size msb
+    ld  a,l
+    SEND_DATA                       ; Send total size lsb
+    pop     hl                      ; restore data length
+    ld  a,c
+    SEND_DATA                       ; Send C flags
+    ld  a,l
+    SEND_DATA                       ; Send data length LSB
+    ld  a,h
+    SEND_DATA                       ; Send data length MSB
+    ex  de,hl                       ; HL = data address, DE = data length
+    ; now outi the data starting at hl, size is in DE
+    ; Grauw Optimized 16 bit loop
+    ld  b,e                         ; Number of loops originaly in DE
+    dec de
+    inc d
+    if USE_MEM_IO = 0
+    ld  c,OUT_TX_PORT
+SSH_KEY_IMPORT_SEND:
+    outi
+    jr  nz,SSH_KEY_IMPORT_SEND
+    else
+SSH_KEY_IMPORT_SEND:
+    ld  a,(hl)
+    ld  (MEM_OUT_TX_PORT),a
+    inc hl
+    djnz SSH_KEY_IMPORT_SEND
+    endif
+    dec d
+    jr  nz,SSH_KEY_IMPORT_SEND
+    ; Now wait up to 600 ticks to get response
+    ld  hl,600
+    call    SETCOUNTER
+SSH_KEY_IMPORT_ST1:
+    CHECK_DATA
+    jr  nz,SSH_KEY_IMPORT_ST1.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_KEY_IMPORT_ST1
+SSH_KEY_IMPORT_ST1.1:
+    ; nz, check the data
+    RECEIVE_DATA
+    cp  #8e                        ; Is response of our command?
+    jr  nz,SSH_KEY_IMPORT_ST1
+    ; now get return code, if return code other than 0, it is finished
+SSH_KEY_IMPORT_RC:
+    CHECK_DATA
+    jr  nz,SSH_KEY_IMPORT_RC.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_KEY_IMPORT_RC
+SSH_KEY_IMPORT_RC.1:
+    ; nz, discard
+    RECEIVE_DATA
+    or  a                           ; 0?
+    ret nz                          ; if not, done
+    ; next two bytes are size bytes, don't care, it is 0
+    ld  b,2
+SSH_KEY_IMPORT_ST2:
+    CHECK_DATA
+    jr  nz,SSH_KEY_IMPORT_ST2.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_KEY_IMPORT_ST2
+SSH_KEY_IMPORT_ST2.1:
+    ; nz, discard
+    RECEIVE_DATA
+    dec b
+    jr  nz,SSH_KEY_IMPORT_ST2
+    ; done, no return data other than return code
+    xor a
+    ret
+
+;=========================
+;===    SSH_KEY_INFO    ===
+;=========================
+;Get SSH key information.
+;
+;Input:  A  = 15
+;        DE = Fingerprint buffer address (0 = query only)
+;Output: A  = Error code
+;        B  = Key status flags (bit 0 = key stored)
+SSH_KEY_INFO:
+    ex  de,hl
+    call    SETWORD                 ; Save fingerprint buffer address
+    ex  de,hl
+    ld  a,#8f
+    SEND_DATA                       ; Send the command
+    xor a
+    SEND_DATA                       ; Send the command size msb
+    ld  a,1
+    SEND_DATA                       ; Send the command size lsb
+    ld  a,d
+    or  e
+    jr  z,SSH_KEY_INFO_FLAGS
+    ld  a,1                          ; include fingerprint
+SSH_KEY_INFO_FLAGS:
+    SEND_DATA                       ; Send flags byte
+    ; Now wait up to 180 ticks to get response
+    ld  hl,180
+    call    SETCOUNTER
+SSH_KEY_INFO_ST1:
+    CHECK_DATA
+    jr  nz,SSH_KEY_INFO_ST1.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_KEY_INFO_ST1
+SSH_KEY_INFO_ST1.1:
+    ; nz, check the data
+    RECEIVE_DATA
+    cp  #8f                        ; Is response of our command?
+    jr  nz,SSH_KEY_INFO_ST1
+    ; now get return code, if return code other than 0, it is finished
+SSH_KEY_INFO_RC:
+    CHECK_DATA
+    jr  nz,SSH_KEY_INFO_RC.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_KEY_INFO_RC
+SSH_KEY_INFO_RC.1:
+    ; nz, discard
+    RECEIVE_DATA
+    or  a                           ; 0?
+    ret nz                          ; if not, done
+    ; next two bytes are response size
+SSH_KEY_INFO_SIZE_A:
+    CHECK_DATA
+    jr  nz,SSH_KEY_INFO_SIZE_A.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_KEY_INFO_SIZE_A
+SSH_KEY_INFO_SIZE_A.1:
+    RECEIVE_DATA
+    ld  h,a
+SSH_KEY_INFO_SIZE_B:
+    CHECK_DATA
+    jr  nz,SSH_KEY_INFO_SIZE_B.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_KEY_INFO_SIZE_B
+SSH_KEY_INFO_SIZE_B.1:
+    RECEIVE_DATA
+    ld  l,a                         ; HL = response data size
+    ; Read B flags (key status)
+SSH_KEY_INFO_BFLAGS:
+    CHECK_DATA
+    jr  nz,SSH_KEY_INFO_BFLAGS.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_KEY_INFO_BFLAGS
+SSH_KEY_INFO_BFLAGS.1:
+    RECEIVE_DATA
+    ld  b,a                         ; B = key status flags
+    ld  a,b
+    call    SETBYTE                 ; Preserve status flags across data copy
+    ; Determine if there is fingerprint data (HL > 1)
+    dec hl
+    ld  a,h
+    or  l
+    jr  z,SSH_KEY_INFO_DONE         ; no fingerprint data
+    ; Receive fingerprint string into buffer
+    push    hl                      ; push byte count
+    call    GETWORD                 ; HL = fingerprint buffer address
+    pop     de                      ; DE = byte count
+    ; Regular receive loop (non-quick-receive)
+    ld  b,e                         ; B = LSB of count
+    dec de
+    inc d                           ; D = MSB+1
+    if USE_MEM_IO = 0
+    ld  c,IN_DATA_PORT
+    endif
+SSH_KEY_INFO_RCV:
+    CHECK_DATA
+    jr  nz,SSH_KEY_INFO_RCV.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_KEY_INFO_RCV
+SSH_KEY_INFO_RCV.1:
+    if USE_MEM_IO = 0
+    ini
+    else
+    ld  a,(MEM_IN_DATA_PORT)
+    ld  (hl),a
+    inc hl
+    dec b
+    endif
+    jr  nz,SSH_KEY_INFO_RCV
+    dec d
+    jr  nz,SSH_KEY_INFO_RCV
+SSH_KEY_INFO_DONE:
+    call    GETBYTE
+    ld  b,a
+    xor a
+    ret
+
+;=========================
 ;===     SSH_CLOSE     ===
 ;=========================
 ;Close a SSH connection.
@@ -4846,6 +5255,428 @@ SSH_WIN_SIZE_REGL.1:
     RECEIVE_DATA
     ld  l,a
     ; done, no return data other than return code
+    xor a
+    ret
+
+;=========================
+;===   SSH_SCP_OPEN    ===
+;=========================
+;Open a remote file for SCP transfer.
+;
+;Input:  A  = 16
+;        B  = Connection number
+;        C  = Transfer flags (bit 0: 0 = send, 1 = receive)
+;        HL = Address of SCP parameter block:
+;             +0 (8): file size, little endian
+;             +8 (2): mode, little endian
+;             +10: NUL-terminated remote path
+;Output: A  = Error code
+;        For receive, size and mode are overwritten with remote values.
+SSH_SCP_OPEN:
+    call    SETWORD                 ; Save parameter block address
+    ld  de,10
+    add hl,de                       ; HL = remote path
+    ld  de,12                       ; conn+flags (2) + fixed block (10)
+SSH_SCP_OPEN_LEN:
+    ld  a,(hl)
+    inc hl
+    inc de
+    or  a
+    jr  nz,SSH_SCP_OPEN_LEN         ; DE = 13 + path length (including NUL)
+    ld  a,#90
+    SEND_DATA                       ; Send command
+    ld  a,d
+    SEND_DATA                       ; Send command data length MSB
+    ld  a,e
+    SEND_DATA                       ; Send command data length LSB
+    ld  a,b
+    SEND_DATA                       ; Send connection number
+    ld  a,c
+    SEND_DATA                       ; Send transfer flags
+    dec de
+    dec de                          ; DE = 10 + path length including NUL
+    call    GETWORD                 ; HL = parameter block address
+    ; Send fixed block and path
+    ld  b,e                         ; Low byte count
+    dec de
+    inc d
+    if USE_MEM_IO = 0
+    ld  c,OUT_TX_PORT
+SSH_SCP_OPEN_SEND:
+    outi
+    jr  nz,SSH_SCP_OPEN_SEND
+    else
+SSH_SCP_OPEN_SEND:
+    ld  a,(hl)
+    ld  (MEM_OUT_TX_PORT),a
+    inc hl
+    djnz SSH_SCP_OPEN_SEND
+    endif
+    dec d
+    jr  nz,SSH_SCP_OPEN_SEND
+    ; Wait up to 1800 ticks (30s) for response
+    ld  hl,1800
+    call    SETCOUNTER
+SSH_SCP_OPEN_ST1:
+    CHECK_DATA
+    jr  nz,SSH_SCP_OPEN_ST1.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_SCP_OPEN_ST1
+SSH_SCP_OPEN_ST1.1:
+    RECEIVE_DATA
+    cp  #90
+    jr  nz,SSH_SCP_OPEN_ST1
+SSH_SCP_OPEN_RC:
+    CHECK_DATA
+    jr  nz,SSH_SCP_OPEN_RC.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_SCP_OPEN_RC
+SSH_SCP_OPEN_RC.1:
+    RECEIVE_DATA
+    or  a
+    ret nz                          ; Return error
+    ; Discard response size (always 10 on success)
+SSH_SCP_OPEN_SIZE_A:
+    CHECK_DATA
+    jr  nz,SSH_SCP_OPEN_SIZE_A.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_SCP_OPEN_SIZE_A
+SSH_SCP_OPEN_SIZE_A.1:
+    RECEIVE_DATA
+SSH_SCP_OPEN_SIZE_B:
+    CHECK_DATA
+    jr  nz,SSH_SCP_OPEN_SIZE_B.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_SCP_OPEN_SIZE_B
+SSH_SCP_OPEN_SIZE_B.1:
+    RECEIVE_DATA
+    ; Receive 10-byte file size + mode into parameter block
+    call    GETWORD                 ; HL = parameter block address
+    ld  b,10
+SSH_SCP_OPEN_RCV:
+    CHECK_DATA
+    jr  nz,SSH_SCP_OPEN_RCV.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_SCP_OPEN_RCV
+SSH_SCP_OPEN_RCV.1:
+    RECEIVE_DATA
+    ld  (hl),a
+    inc hl
+    djnz SSH_SCP_OPEN_RCV
+    xor a
+    ret
+
+;=========================
+;===   SSH_SCP_READ    ===
+;=========================
+;Read data from an SCP file opened for receive.
+;
+;Input:  A  = 17
+;        B  = Connection number
+;        DE = Destination buffer address
+;        HL = Maximum number of bytes to read
+;Output: A  = Error code
+;        BC = Number of bytes read (0 = end of file)
+SSH_SCP_READ_CHECK_TIME_OUT:
+    push    bc
+    push    de
+    push    hl
+    call    GETCOUNTER
+    ld  a,l
+    or  h
+    pop hl
+    pop de
+    pop bc
+    ret nz
+    ; Timeout: retry response transmission using the ESP 'r' command
+    pop af                          ; Remove return address of wait loop
+SSH_SCP_READ_RETRY_QRCV:
+    call    GETBYTE
+    or  a
+    jr  z,SSH_SCP_READ_NORXRETRY
+    dec a
+    call    SETBYTE                 ; We are retrying it
+    ld  a,'r'                       ; Retry transmission command
+    SEND_DATA
+    jp  SSH_SCP_READ.RXRETRY
+SSH_SCP_READ_NORXRETRY:
+    ld  bc,0
+    ld  hl,0
+    ld  a,ERR_INV_OPER
+    ret
+
+SSH_SCP_READ:
+    ex  de,hl
+    call    SETWORD                 ; Save destination buffer address
+    ex  de,hl
+    ld  a,#91
+    SEND_DATA                       ; Send command
+    xor a
+    SEND_DATA                       ; Send command size MSB
+    ld  a,3
+    SEND_DATA                       ; Send command size LSB
+    ld  a,b
+    SEND_DATA                       ; Send connection number
+    ld  a,l
+    SEND_DATA                       ; Send max data size LSB
+    ld  a,h
+    SEND_DATA                       ; Send max data size MSB
+    ld  a,3
+    call    SETBYTE                 ; Retry up to 3 times
+SSH_SCP_READ.RXRETRY:
+    ld  hl,600
+    call    SETCOUNTER
+SSH_SCP_READ_ST1:
+    CHECK_DATA
+    jr  nz,SSH_SCP_READ_ST1.1
+    call    SSH_SCP_READ_CHECK_TIME_OUT
+    jr  SSH_SCP_READ_ST1
+SSH_SCP_READ_ST1.1:
+    RECEIVE_DATA
+    cp  #91
+    jr  nz,SSH_SCP_READ_ST1
+    di
+    ld  hl,30
+    call    SETCOUNTER
+    ei
+SSH_SCP_READ_RC:
+    CHECK_DATA
+    jr  nz,SSH_SCP_READ_RC.1
+    call    SSH_SCP_READ_CHECK_TIME_OUT
+    jr  SSH_SCP_READ_RC
+SSH_SCP_READ_RC.1:
+    RECEIVE_DATA
+    or  a
+    jr  z,SSH_SCP_READ_ST2A
+    ld  bc,0
+    ret
+SSH_SCP_READ_ST2A:
+    CHECK_DATA
+    jr  nz,SSH_SCP_READ_ST2A.1
+    call    SSH_SCP_READ_CHECK_TIME_OUT
+    jr  SSH_SCP_READ_ST2A
+SSH_SCP_READ_ST2A.1:
+    RECEIVE_DATA
+    ld  h,a
+SSH_SCP_READ_ST2B:
+    CHECK_DATA
+    jr  nz,SSH_SCP_READ_ST2B.1
+    call    SSH_SCP_READ_CHECK_TIME_OUT
+    jr  SSH_SCP_READ_ST2B
+SSH_SCP_READ_ST2B.1:
+    RECEIVE_DATA
+    ld  l,a
+    or  h
+    jr  z,SSH_SCP_READ_NODATA
+    ld  c,l
+    ld  b,h                         ; BC = bytes read
+    ex  de,hl                       ; DE = byte count, HL = buffer address
+    call    GETWORD                 ; HL = buffer address
+    call    BCBACKUP                ; Save byte count
+    ld  b,e                         ; Low byte count
+    dec de
+    inc d
+    if USE_MEM_IO = 0
+    ld  c,IN_DATA_PORT
+    CHECK_QUICK_RECEIVE
+    jr  z,SSH_SCP_READ_R_NSF
+SSH_SCP_READ_R:
+    inir
+    else
+    CHECK_QUICK_RECEIVE
+    jr  z,SSH_SCP_READ_R_NSF
+SSH_SCP_READ_R:
+    ld  a,(MEM_IN_DATA_PORT)
+    ld  (hl),a
+    inc hl
+    djnz SSH_SCP_READ_R
+    endif
+    dec d
+    jr  nz,SSH_SCP_READ_R
+    CHECK_BUFFER_UNDERRUN
+    jp  nz,SSH_SCP_READ_RETRY_QRCV
+    call    BCRESTORE
+    ld  hl,0
+    xor a
+    ret
+SSH_SCP_READ_R_NSF:
+    CHECK_DATA
+    jr  nz,SSH_SCP_READ_R_NSF.1
+    call    SSH_SCP_READ_CHECK_TIME_OUT
+    jr  SSH_SCP_READ_R_NSF
+SSH_SCP_READ_R_NSF.1:
+    if USE_MEM_IO = 0
+    ini
+    else
+    ld  a,(MEM_IN_DATA_PORT)
+    ld  (hl),a
+    inc hl
+    dec b
+    endif
+    jr  nz,SSH_SCP_READ_R_NSF
+    dec d
+    jr  nz,SSH_SCP_READ_R_NSF
+    call    BCRESTORE
+    ld  hl,0
+    xor a
+    ret
+SSH_SCP_READ_NODATA:
+    ld  bc,0
+    ld  hl,0
+    xor a
+    ret
+
+;=========================
+;===   SSH_SCP_WRITE   ===
+;=========================
+;Write data to an SCP file opened for send.
+;
+;Input:  A  = 18
+;        B  = Connection number
+;        DE = Source data address
+;        HL = Number of bytes to write
+;Output: A  = Error code
+;        BC = Number of bytes written
+SSH_SCP_WRITE:
+    push    hl                      ; Save data length
+    push    de                      ; Save data address
+    ld  a,#92
+    SEND_DATA                       ; Send command
+    inc hl                          ; Command data length = 1 + data length
+    ld  a,h
+    SEND_DATA                       ; Send command data length MSB
+    ld  a,l
+    SEND_DATA                       ; Send command data length LSB
+    ld  a,b
+    SEND_DATA                       ; Send connection number
+    pop hl                          ; HL = data address
+    pop de                          ; DE = data length
+    ld  a,d
+    or  e
+    jr  z,SSH_SCP_WRITE_RESP        ; Zero length: no data bytes to send
+    ld  b,e                         ; Low byte count
+    dec de
+    inc d
+    if USE_MEM_IO = 0
+    ld  c,OUT_TX_PORT
+SSH_SCP_WRITE_SEND:
+    outi
+    jr  nz,SSH_SCP_WRITE_SEND
+    else
+SSH_SCP_WRITE_SEND:
+    ld  a,(hl)
+    ld  (MEM_OUT_TX_PORT),a
+    inc hl
+    djnz SSH_SCP_WRITE_SEND
+    endif
+    dec d
+    jr  nz,SSH_SCP_WRITE_SEND
+SSH_SCP_WRITE_RESP:
+    ld  bc,0                        ; Return BC = 0 on errors
+    ld  hl,600
+    call    SETCOUNTER
+SSH_SCP_WRITE_ST1:
+    CHECK_DATA
+    jr  nz,SSH_SCP_WRITE_ST1.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_SCP_WRITE_ST1
+SSH_SCP_WRITE_ST1.1:
+    RECEIVE_DATA
+    cp  #92
+    jr  nz,SSH_SCP_WRITE_ST1
+SSH_SCP_WRITE_RC:
+    CHECK_DATA
+    jr  nz,SSH_SCP_WRITE_RC.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_SCP_WRITE_RC
+SSH_SCP_WRITE_RC.1:
+    RECEIVE_DATA
+    or  a
+    ret nz
+    ; Read and discard response size
+SSH_SCP_WRITE_SIZE_A:
+    CHECK_DATA
+    jr  nz,SSH_SCP_WRITE_SIZE_A.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_SCP_WRITE_SIZE_A
+SSH_SCP_WRITE_SIZE_A.1:
+    RECEIVE_DATA
+SSH_SCP_WRITE_SIZE_B:
+    CHECK_DATA
+    jr  nz,SSH_SCP_WRITE_SIZE_B.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_SCP_WRITE_SIZE_B
+SSH_SCP_WRITE_SIZE_B.1:
+    RECEIVE_DATA
+    ; Read bytes written (LSB then MSB)
+SSH_SCP_WRITE_BC_L:
+    CHECK_DATA
+    jr  nz,SSH_SCP_WRITE_BC_L.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_SCP_WRITE_BC_L
+SSH_SCP_WRITE_BC_L.1:
+    RECEIVE_DATA
+    ld  c,a
+SSH_SCP_WRITE_BC_H:
+    CHECK_DATA
+    jr  nz,SSH_SCP_WRITE_BC_H.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_SCP_WRITE_BC_H
+SSH_SCP_WRITE_BC_H.1:
+    RECEIVE_DATA
+    ld  b,a
+    xor a
+    ret
+
+;=========================
+;===   SSH_SCP_CLOSE   ===
+;=========================
+;Finish and close the current SCP file.
+;
+;Input:  A  = 19
+;        B  = Connection number
+;Output: A  = Error code
+SSH_SCP_CLOSE:
+    ld  a,#93
+    SEND_DATA                       ; Send command
+    xor a
+    SEND_DATA                       ; Send command size MSB
+    ld  a,1
+    SEND_DATA                       ; Send command size LSB
+    ld  a,b
+    SEND_DATA                       ; Send connection number
+    ; Wait up to 1800 ticks (30s) for response
+    ld  hl,1800
+    call    SETCOUNTER
+SSH_SCP_CLOSE_ST1:
+    CHECK_DATA
+    jr  nz,SSH_SCP_CLOSE_ST1.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_SCP_CLOSE_ST1
+SSH_SCP_CLOSE_ST1.1:
+    RECEIVE_DATA
+    cp  #93
+    jr  nz,SSH_SCP_CLOSE_ST1
+SSH_SCP_CLOSE_RC:
+    CHECK_DATA
+    jr  nz,SSH_SCP_CLOSE_RC.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_SCP_CLOSE_RC
+SSH_SCP_CLOSE_RC.1:
+    RECEIVE_DATA
+    or  a
+    ret nz
+    ; Discard response size (always 0 on success)
+    ld  b,2
+SSH_SCP_CLOSE_ST2:
+    CHECK_DATA
+    jr  nz,SSH_SCP_CLOSE_ST2.1
+    call    TCPIP_GENERIC_CHECK_TIME_OUT
+    jr  SSH_SCP_CLOSE_ST2
+SSH_SCP_CLOSE_ST2.1:
+    RECEIVE_DATA
+    dec b
+    jr  nz,SSH_SCP_CLOSE_ST2
     xor a
     ret
 
@@ -7931,7 +8762,7 @@ BUILD_NAME:             db  "[ ESPUNAPI.ROM ]"
 ;--- Build date to be viewed via Hex Editor (16 bytes)
 BUILD_TYPE:
     db  "BUILD "
-BUILD_DATE:             db  "2026/09/24"
+BUILD_DATE:             db  "2026/12/17"
 
 SEG_CODE_END:
 ; Final size must be 16384 bytes

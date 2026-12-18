@@ -23,8 +23,8 @@ The functionalities not supported are barely used, to my knowledge, by any
 program (except for PING that is used by the PING utility by Konamiman). It is,
 also, one of the very few UNAPI that supports TLS/SSL connections.
 
-Also, **if it detects an ESP32** it will offer SSH UNAPI functionality, except for
-SCP (to be implemented) and SFT (no plans at this moment).
+Also, **if it detects an ESP32** it will offer SSH UNAPI functionality, including
+SCP file transfers (SFTP is not implemented).
 
 By default, it will automatically install itself and make available an UNAPI
 TCP-IP implementation for usage by any applications. If an ESP32 is detected

@@ -1,0 +1,302 @@
+ASxxxx Linker V03.00 + NoICE + sdld,  page 1.
+Hexadecimal  [32-Bits]
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+.  .ABS.                            00000000    00000000 =           0. bytes (ABS,CON)
+
+      Value  Global                              Global Defined In Module
+      -----  --------------------------------   ------------------------
+     00000000  .__.ABS.                           
+     00000000  l__CABS                         
+     00000000  l__DABS                         
+     00000000  l__HEADER                       
+     00000000  l__HEAP                         
+     00000000  l__OVERLAY                      
+     00000000  s__CABS                         
+     00000000  s__DABS                         
+     00000000  s__HEADER                       
+     00000000  s__HEADER0                      
+     00000001  l__GSFINAL                      
+     00000002  l__INITIALIZED                  
+     00000002  l__INITIALIZER                  
+     0000000F  l__GSINIT                       
+     00000078  l__HEADER0                      
+     00000180  s__CODE                         
+     00000283  l__HOME                         
+     0000034D  l__DATA                         
+     00003ED6  l__CODE                         
+     00004056  s__DATA                         
+     000043A3  s__GSINIT                       
+     000043B2  s__GSFINAL                      
+     000043B3  s__HEAP                         
+     000043B3  s__INITIALIZED                  
+     000043B5  s__HOME                         
+     00004638  s__INITIALIZER                  
+     0000463A  s__OVERLAY                      
+     00008000  _ucTransferBuffer                  scp
+     00008800  _ucScpParamBlock                   scp
+     00008900  _ucSshOpenParamBlock               UnapiHelper
+     00008D00  _ucChallengeData                   scp
+     00009100  _ucPromptString                    scp
+     00009500  _ucUser                            scp
+     00009580  _ucPwd                             scp
+     00009780  _ucServer                          scp
+     00009800  _ucPort                            scp
+     00009810  _ucLocalPath                       scp
+     00009890  _ucRemotePath                      scp
+     0000FC9E  _uiJiffy                           scp
+ASxxxx Linker V03.00 + NoICE + sdld,  page 2.
+Hexadecimal  [32-Bits]
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+_CODE                               00000180    00003ED6 =       16086. bytes (REL,CON)
+
+      Value  Global                              Global Defined In Module
+      -----  --------------------------------   ------------------------
+     00000180  _print                             print
+     000001B4  _printChar                         print
+     000001BF  _GetDataFromKeyboard               print
+     00000351  _ucBanner                          scp
+     000003A8  _ucUsage                           scp
+     0000076D  _IsValidInput                      scp
+     00001C12  _main                              scp
+     00001E80  _InitializeUNAPIS                  UnapiHelper
+     000021C7  _CloseConnection                   UnapiHelper
+     000021F5  _Breath                            UnapiHelper
+     00002210  _ResolveDNS                        UnapiHelper
+     000024F1  _OpenSingleConnection              UnapiHelper
+     000029B5  _ConnState                         UnapiHelper
+     00002A01  _GetChallenge                      UnapiHelper
+     00002A73  _Respond                           UnapiHelper
+     00002AB7  _ScpOpen                           UnapiHelper
+     00002B01  _ScpRead                           UnapiHelper
+     00002B62  _ScpWrite                          UnapiHelper
+     00002BC3  _ScpClose                          UnapiHelper
+     00002BF1  __uitoa                            _itoa
+     00002CB4  __itoa                             _itoa
+     00002D03  __ultoa                            _ltoa
+     00002DCB  __ltoa                             _ltoa
+     00002E33  __divuint                          
+     00002E3B  __divuchar                         
+     00002E42  __divu8                            
+     00002E45  __divu16                           
+     00002E74  _DosCall                           DosCall
+     00002E74  _DosCall_start                     DosCall
+     00002EAB  _DosCall_end                       DosCall
+     00002EAB  _UnapiGetCount                     unapigetcount
+     00002EAB  _UnapiGetCount_start               unapigetcount
+     00002F15  _FCBs                              
+     00002F15  _UnapiGetCount_end                 unapigetcount
+     00002F1F  _GetOSVersion                      
+     00002F4B  __os_ver                           
+     00002F4C  __mx_ver                           
+     00002F4D  __buf8_fcbs                        
+     0000307D  __io_errno                         
+     00003106  __setupfcb                         
+     00003155  _get_fd                            
+     00003167  _Open                              
+     00003182  _OpenAttrib                        
+     0000319E  _iopen                             
+     00003266  _Close                             
+     00003276  _iclose                            
+     000032AB  _Ensure                            
+     000032DA  _Create                            
+     000032EF  _CreateAttrib                      
+     0000330C  _Read                              
+ASxxxx Linker V03.00 + NoICE + sdld,  page 3.
+Hexadecimal  [32-Bits]
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+_CODE                               00000180    00003ED6 =       16086. bytes (REL,CON)
+
+      Value  Global                              Global Defined In Module
+      -----  --------------------------------   ------------------------
+     00003328  _iread                             
+     0000336C  _Write                             
+     00003388  _iwrite                            
+     000033BC  _Lseek                             
+     00003456  _Ltell                             
+     00003473  _iltell                            
+     000034B6  _GetCWD                            
+     000034D3  _igetcwd                           
+     00003510  _Remove                            
+     00003527  _iremove                           
+     00003551  _Rename                            
+     0000356E  _irename                           
+     000035AD  _ChangeDir                         
+     000035C4  _ichdir                            
+     000035D8  _MakeDir                           
+     000035EF  _imkdir                            
+     0000360B  _RemoveDir                         
+     00003622  _irmdir                            
+     0000363A  _FindFirst                         
+     0000367A  lb_ff1c                            
+     000036AE  lb_ff2c                            
+     000036C9  _FindNext                          
+     000036F7  _SetDisk                           
+     0000370B  _GetDisk                           
+     00003718  _DiskLoad                          
+     000037BF  _UnapiRead                         UnapiRead
+     000037BF  _UnapiRead_start                   UnapiRead
+     0000380F  _UnapiCall                         UnapiCall
+     0000380F  _UnapiCall_start                   UnapiCall
+     0000380F  _UnapiRead_end                     UnapiRead
+     00003856  _Inkey                             
+     00003856  _UnapiCall_end                     UnapiCall
+     0000387C  _printf                            printf
+     00003894  _sprintf                           printf
+     00003CCC  _putchar                           
+     00003CCC  _putchar_rr_s                      
+     00003CD1  _putchar_rr_dbs                    
+     00003CD6  _UnapiBuildCodeBlock               unapibuildcodeblock
+     00003CD6  _UnapiBuildCodeBlock_start         unapibuildcodeblock
+     00003EE2  _UnapiBuildCodeBlock_end           unapibuildcodeblock
+     00003EE2  _strlen                            
+     00003EF1  _UnapiGetRamHelper                 UnapiGetRamHelper
+     00003EF1  _UnapiGetRamHelper_start           UnapiGetRamHelper
+     00003F82  _AsmCall                           AsmCall
+     00003F82  _UnapiGetRamHelper_end             UnapiGetRamHelper
+     00004025  __moduchar                         
+     00004031  __moduint                          
+     0000403C  __mulint                           
+     00004042  __mul16                            
+ASxxxx Linker V03.00 + NoICE + sdld,  page 4.
+Hexadecimal  [32-Bits]
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+_HEADER0                            00000000    00000078 =         120. bytes (ABS,CON)
+
+      Value  Global                              Global Defined In Module
+      -----  --------------------------------   ------------------------
+ASxxxx Linker V03.00 + NoICE + sdld,  page 5.
+Hexadecimal  [32-Bits]
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+_DATA                               00004056    0000034D =         845. bytes (REL,CON)
+
+      Value  Global                              Global Defined In Module
+      -----  --------------------------------   ------------------------
+     00004056  _heap_top                          
+     00004058  _chTextLine                        scp
+     00004184  _chErrMsg                          scp
+     0000424C  _chProgressVerb                    scp
+     00004254  _uiLastProgress                    scp
+     00004256  _ucSpinnerIdx                      scp
+     00004257  _helperCodeBlock                   UnapiHelper
+     0000426F  _helperCodeBlockTCP                UnapiHelper
+     00004287  _helperRegs                        UnapiHelper
+     00004293  _chHelperString                    UnapiHelper
+
+ASxxxx Linker V03.00 + NoICE + sdld,  page 6.
+Hexadecimal  [32-Bits]
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+_GSINIT                             000043A3    0000000F =          15. bytes (REL,CON)
+
+      Value  Global                              Global Defined In Module
+      -----  --------------------------------   ------------------------
+ASxxxx Linker V03.00 + NoICE + sdld,  page 7.
+Hexadecimal  [32-Bits]
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+_GSFINAL                            000043B2    00000001 =           1. bytes (REL,CON)
+
+      Value  Global                              Global Defined In Module
+      -----  --------------------------------   ------------------------
+ASxxxx Linker V03.00 + NoICE + sdld,  page 8.
+Hexadecimal  [32-Bits]
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+_HEAP                               000043B3    00000000 =           0. bytes (REL,CON)
+
+      Value  Global                              Global Defined In Module
+      -----  --------------------------------   ------------------------
+     000043B3  _HEAP_start                        
+
+ASxxxx Linker V03.00 + NoICE + sdld,  page 9.
+Hexadecimal  [32-Bits]
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+_INITIALIZED                        000043B3    00000002 =           2. bytes (REL,CON)
+
+      Value  Global                              Global Defined In Module
+      -----  --------------------------------   ------------------------
+     000043B3  _uiScpMaxData                      UnapiHelper
+
+ASxxxx Linker V03.00 + NoICE + sdld,  page 10.
+Hexadecimal  [32-Bits]
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+_HOME                               000043B5    00000283 =         643. bytes (REL,CON)
+
+      Value  Global                              Global Defined In Module
+      -----  --------------------------------   ------------------------
+     000043B5  __modulong                         _modulong
+     00004468  __divulong                         _divulong
+     000044D9  __mullong                          _mullong
+ASxxxx Linker V03.00 + NoICE + sdld,  page 11.
+Hexadecimal  [32-Bits]
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+_INITIALIZER                        00004638    00000002 =           2. bytes (REL,CON)
+
+      Value  Global                              Global Defined In Module
+      -----  --------------------------------   ------------------------
+ASxxxx Linker V03.00 + NoICE + sdld,  page 12.
+
+Files Linked                              [ module(s) ]
+
+C:\fusion-c\fusion-c\include\crt0_msxdos_advanced.rel
+                                          [  ]
+C:\Users\Duca\AppData\Local\Temp\opencode\scp-410\obj\print.rel
+                                          [ print ]
+C:\Users\Duca\AppData\Local\Temp\opencode\scp-410\obj\scp.rel
+                                          [ scp ]
+C:\Users\Duca\AppData\Local\Temp\opencode\scp-410\obj\UnapiHelper.rel
+                                          [ UnapiHelper ]
+C:\Users\Duca\AppData\Local\Temp\opencode\scp-410\_itoa.rel
+                                          [ _itoa ]
+C:\Users\Duca\AppData\Local\Temp\opencode\scp-410\_ltoa.rel
+                                          [ _ltoa ]
+
+
+Libraries Linked                          [ object file ]
+
+C:\SDCC\4.1.0\bin\..\lib\z80/z80.lib      [ divunsigned.rel ]
+C:\fusion-c\fusion-c\lib\asm.lib          [ DosCall ]
+C:\fusion-c\fusion-c\lib\asm.lib          [ UnapiGetCount ]
+C:\fusion-c\fusion-c\lib\fusion.lib       [ io.rel ]
+C:\fusion-c\fusion-c\lib\asm.lib          [ UnapiRead ]
+C:\fusion-c\fusion-c\lib\asm.lib          [ UnapiCall ]
+C:\fusion-c\fusion-c\lib\fusion.lib       [ inkey.rel ]
+C:\SDCC\4.1.0\bin\..\lib\z80/z80.lib      [ _modulong.rel ]
+C:\fusion-c\fusion-c\lib\fusion.lib       [ printf.rel ]
+C:\SDCC\4.1.0\bin\..\lib\z80/z80.lib      [ _divulong.rel ]
+C:\fusion-c\fusion-c\lib\fusion.lib       [ putchar_msxdos.rel ]
+C:\fusion-c\fusion-c\lib\asm.lib          [ UnapiBuildCodeBlock ]
+C:\SDCC\4.1.0\bin\..\lib\z80/z80.lib      [ strlen.rel ]
+C:\fusion-c\fusion-c\lib\asm.lib          [ UnapiGetRamHelper ]
+C:\fusion-c\fusion-c\lib\asm.lib          [ AsmCall ]
+C:\SDCC\4.1.0\bin\..\lib\z80/z80.lib      [ _mullong.rel ]
+C:\SDCC\4.1.0\bin\..\lib\z80/z80.lib      [ modunsigned.rel ]
+C:\SDCC\4.1.0\bin\..\lib\z80/z80.lib      [ mul.rel ]
+
+ASxxxx Linker V03.00 + NoICE + sdld,  page 13.
+
+User Base Address Definitions
+
+_CODE = 0x0180
+_DATA = 0x0000
+
+
