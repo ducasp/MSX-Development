@@ -1,0 +1,57 @@
+CC = sdcc
+
+INCDIR = ../fusion-c/header
+LIBDIR = ../fusion-c/lib
+BUILDDIR = build
+IHXFILE = $(BUILDDIR)/mockui.ihx
+
+SRC = src/print.c src/screen0.c src/popup.c src/mockui.c
+OBJ = $(SRC:.c=.rel)
+TMPFILES = $(SRC:.c=.asm) \
+	$(SRC:.c=.sym) \
+	$(SRC:.c=.lst) \
+	$(BUILDDIR)/mockui.lk \
+	$(BUILDDIR)/mockui.map \
+	$(BUILDDIR)/mockui.noi \
+	$(IHXFILE)
+
+CRT0 = ../fusion-c/include/crt0_msxdos_advanced.rel
+
+CFLAGS = --out-fmt-ihx --no-std-crt0 -mz80 --opt-code-speed \
+	 --verbose --code-loc 0x180 --data-loc 0x0 --disable-warning 196 \
+	 --allow-unsafe-read
+
+LIBS = $(LIBDIR)/fusion.lib \
+       $(LIBDIR)/asm.lib
+
+# Set this to the extracted old-ABI helpers when building with SDCC 4.1.0:
+# make HELPER_RELS="_itoa.rel _ltoa.rel"
+HELPER_RELS ?= _itoa.rel _ltoa.rel
+
+%.rel: %.c
+	@echo
+	@echo Compiling $@...
+	@echo
+	$(CC) $(CFLAGS) -I$(INCDIR) -o $@ -c $<
+
+all: $(OBJ)
+	mkdir -p $(BUILDDIR)
+	@echo
+	@echo Linking $(IHXFILE)
+	@echo
+	$(CC) -o $(IHXFILE) $(CFLAGS) $(CRT0) $(LIBS) $(OBJ) $(HELPER_RELS)
+	@echo
+	@echo Converting IHX file to COM
+	@echo
+	hex2bin -e COM $(IHXFILE)
+	@echo
+	@echo Done. Check for mockui.COM in "$(BUILDDIR)" directory
+	@echo
+
+# SDCC 4.1.0 with Fusion-C needs the old-ABI _itoa.rel and _ltoa.rel.
+# Extract them from the modified z80.lib and add them to the link, or use
+# BUILD_MOCKUI_410.PS1 on Windows. See UNAPI/SFTP/BUILDINSTRUCTIONS.MD.
+
+.PHONY: clean
+clean:
+	rm -f $(OBJ) $(TMPFILES) $(BUILDDIR)/mockui.com

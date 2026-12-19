@@ -1,0 +1,254 @@
+ASxxxx Linker V03.00 + NoICE + sdld,  page 1.
+Hexadecimal  [32-Bits]
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+.  .ABS.                            00000000    00000000 =           0. bytes (ABS,CON)
+
+      Value  Global                              Global Defined In Module
+      -----  --------------------------------   ------------------------
+     00000000  .__.ABS.                           
+     00000000  l__CABS                         
+     00000000  l__DABS                         
+     00000000  l__HEADER                       
+     00000000  l__HEAP                         
+     00000000  l__INITIALIZED                  
+     00000000  l__INITIALIZER                  
+     00000000  s__CABS                         
+     00000000  s__DABS                         
+     00000000  s__HEADER                       
+     00000000  s__HEADER0                      
+     00000001  l__GSFINAL                      
+     0000000F  l__GSINIT                       
+     00000078  l__HEADER0                      
+     00000180  s__CODE                         
+     00000283  l__HOME                         
+     00000763  l__DATA                         
+     00006051  l__CODE                         
+     000061D1  s__DATA                         
+     00006934  s__GSINIT                       
+     00006943  s__GSFINAL                      
+     00006944  s__HEAP                         
+     00006944  s__HOME                         
+     00006944  s__INITIALIZED                  
+     00006BC7  s__INITIALIZER                  
+     0000F3AE  _ucScreen0Lin40                    screen0
+     0000F3AF  _ucScreen0Lin32                    screen0
+     0000F3B0  _ucScreen0LinLen                   screen0
+     0000FAFC  _ucMODE                            mockui
+     0000FCAF  _ucScreen0ScrMod                   screen0
+ASxxxx Linker V03.00 + NoICE + sdld,  page 2.
+Hexadecimal  [32-Bits]
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+_CODE                               00000180    00006051 =       24657. bytes (REL,CON)
+
+      Value  Global                              Global Defined In Module
+      -----  --------------------------------   ------------------------
+     00000180  _print                             print
+     000001B4  _printChar                         print
+     000001BF  _GetDataFromKeyboard               print
+     0000024E  _Sc0Init                           screen0
+     00000B16  _Sc0Finish                         screen0
+     00000B74  _Sc0SetAlt                         screen0
+     00000BC0  _Sc0Clear                          screen0
+     00000C39  _Sc0WriteRow                       screen0
+     00000D28  _PopupViewInit                     popup
+     00000E14  _PopupAddLine                      popup
+     00000E69  _PopupAddField                     popup
+     00000EB6  _PopupAddButton                    popup
+     00000EF2  _PopupBuildTitle                   popup
+     00001BED  _PopupDrawView                     popup
+     00001CDB  _PopupFieldInit                    popup
+     00001D47  _PopupFieldInsert                  popup
+     00001E32  _PopupFieldBackspace               popup
+     00001EEC  _PopupFieldDelete                  popup
+     00001F69  _PopupFieldLeft                    popup
+     00001FA4  _PopupFieldRight                   popup
+     000052FF  _main                              mockui
+     000053F7  __uitoa                            _itoa
+     000054BA  __itoa                             _itoa
+     00005509  __ultoa                            _ltoa
+     000055D1  __ltoa                             _ltoa
+     00005639  __divuint                          
+     00005641  __divuchar                         
+     00005648  __divu8                            
+     0000564B  __divu16                           
+     0000567A  _Cls                               cls
+     0000568C  _FCBs                              
+     00005696  _GetOSVersion                      
+     000056C2  __os_ver                           
+     000056C3  __mx_ver                           
+     000056C4  __buf8_fcbs                        
+     000057F4  __io_errno                         
+     0000587D  __setupfcb                         
+     000058CC  _get_fd                            
+     000058DE  _Open                              
+     000058F9  _OpenAttrib                        
+     00005915  _iopen                             
+     000059DD  _Close                             
+     000059ED  _iclose                            
+     00005A22  _Ensure                            
+     00005A51  _Create                            
+     00005A66  _CreateAttrib                      
+     00005A83  _Read                              
+     00005A9F  _iread                             
+     00005AE3  _Write                             
+     00005AFF  _iwrite                            
+ASxxxx Linker V03.00 + NoICE + sdld,  page 3.
+Hexadecimal  [32-Bits]
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+_CODE                               00000180    00006051 =       24657. bytes (REL,CON)
+
+      Value  Global                              Global Defined In Module
+      -----  --------------------------------   ------------------------
+     00005B33  _Lseek                             
+     00005BCD  _Ltell                             
+     00005BEA  _iltell                            
+     00005C2D  _GetCWD                            
+     00005C4A  _igetcwd                           
+     00005C87  _Remove                            
+     00005C9E  _iremove                           
+     00005CC8  _Rename                            
+     00005CE5  _irename                           
+     00005D24  _ChangeDir                         
+     00005D3B  _ichdir                            
+     00005D4F  _MakeDir                           
+     00005D66  _imkdir                            
+     00005D82  _RemoveDir                         
+     00005D99  _irmdir                            
+     00005DB1  _FindFirst                         
+     00005DF1  lb_ff1c                            
+     00005E25  lb_ff2c                            
+     00005E40  _FindNext                          
+     00005E6E  _SetDisk                           
+     00005E82  _GetDisk                           
+     00005E8F  _DiskLoad                          
+     00005F36  _ReadMSXtype                       readmsxtype
+     00005F89  _IntDos                            
+     00006018  __REGs                             
+     0000601C  _IntBios                           
+     00006024  _Width                             width
+     00006079  _Inkey                             
+     0000609F  _KillKeyBuffer                     killkeybuffer
+     000060B4  _GetVramSize                       
+     000060C8  _CopyRamToVram                     
+     000060FB  _CopyVramToRam                     
+     0000616E  _VDPwrite                          
+     00006180  __moduchar                         
+     0000618C  __moduint                          
+     00006197  _Screen                            
+     000061B7  __mulint                           
+     000061BD  __mul16                            
+
+ASxxxx Linker V03.00 + NoICE + sdld,  page 4.
+Hexadecimal  [32-Bits]
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+_HEADER0                            00000000    00000078 =         120. bytes (ABS,CON)
+
+      Value  Global                              Global Defined In Module
+      -----  --------------------------------   ------------------------
+ASxxxx Linker V03.00 + NoICE + sdld,  page 5.
+Hexadecimal  [32-Bits]
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+_DATA                               000061D1    00000763 =        1891. bytes (REL,CON)
+
+      Value  Global                              Global Defined In Module
+      -----  --------------------------------   ------------------------
+     000061D1  _heap_top                          
+
+ASxxxx Linker V03.00 + NoICE + sdld,  page 6.
+Hexadecimal  [32-Bits]
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+_GSINIT                             00006934    0000000F =          15. bytes (REL,CON)
+
+      Value  Global                              Global Defined In Module
+      -----  --------------------------------   ------------------------
+ASxxxx Linker V03.00 + NoICE + sdld,  page 7.
+Hexadecimal  [32-Bits]
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+_GSFINAL                            00006943    00000001 =           1. bytes (REL,CON)
+
+      Value  Global                              Global Defined In Module
+      -----  --------------------------------   ------------------------
+ASxxxx Linker V03.00 + NoICE + sdld,  page 8.
+Hexadecimal  [32-Bits]
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+_HEAP                               00006944    00000000 =           0. bytes (REL,CON)
+
+      Value  Global                              Global Defined In Module
+      -----  --------------------------------   ------------------------
+     00006944  _HEAP_start                        
+
+ASxxxx Linker V03.00 + NoICE + sdld,  page 9.
+Hexadecimal  [32-Bits]
+
+Area                                    Addr        Size        Decimal Bytes (Attributes)
+--------------------------------        ----        ----        ------- ----- ------------
+_HOME                               00006944    00000283 =         643. bytes (REL,CON)
+
+      Value  Global                              Global Defined In Module
+      -----  --------------------------------   ------------------------
+     00006944  __modulong                         _modulong
+     000069F7  __divulong                         _divulong
+     00006A68  __mullong                          _mullong
+ASxxxx Linker V03.00 + NoICE + sdld,  page 10.
+
+Files Linked                              [ module(s) ]
+
+C:\fusion-c\fusion-c\include\crt0_msxdos_advanced.rel
+                                          [  ]
+C:\Users\Duca\AppData\Local\Temp\opencode\mockui-410\obj\print.rel
+                                          [ print ]
+C:\Users\Duca\AppData\Local\Temp\opencode\mockui-410\obj\screen0.rel
+                                          [ screen0 ]
+C:\Users\Duca\AppData\Local\Temp\opencode\mockui-410\obj\popup.rel
+                                          [ popup ]
+C:\Users\Duca\AppData\Local\Temp\opencode\mockui-410\obj\mockui.rel
+                                          [ mockui ]
+C:\Users\Duca\AppData\Local\Temp\opencode\mockui-410\_itoa.rel
+                                          [ _itoa ]
+C:\Users\Duca\AppData\Local\Temp\opencode\mockui-410\_ltoa.rel
+                                          [ _ltoa ]
+
+
+Libraries Linked                          [ object file ]
+
+C:\SDCC\4.1.0\bin\..\lib\z80/z80.lib      [ divunsigned.rel ]
+C:\fusion-c\fusion-c\lib\fusion.lib       [ cls.rel ]
+C:\fusion-c\fusion-c\lib\fusion.lib       [ io.rel ]
+C:\fusion-c\fusion-c\lib\fusion.lib       [ readmsxtype.rel ]
+C:\fusion-c\fusion-c\lib\fusion.lib       [ intdosbios.rel ]
+C:\fusion-c\fusion-c\lib\fusion.lib       [ width.rel ]
+C:\fusion-c\fusion-c\lib\fusion.lib       [ inkey.rel ]
+C:\SDCC\4.1.0\bin\..\lib\z80/z80.lib      [ _modulong.rel ]
+C:\SDCC\4.1.0\bin\..\lib\z80/z80.lib      [ _divulong.rel ]
+C:\fusion-c\fusion-c\lib\fusion.lib       [ killkeybuffer.rel ]
+C:\fusion-c\fusion-c\lib\fusion.lib       [ vram.rel ]
+C:\fusion-c\fusion-c\lib\fusion.lib       [ vdpwrite.rel ]
+C:\SDCC\4.1.0\bin\..\lib\z80/z80.lib      [ _mullong.rel ]
+C:\SDCC\4.1.0\bin\..\lib\z80/z80.lib      [ modunsigned.rel ]
+C:\fusion-c\fusion-c\lib\fusion.lib       [ screen.rel ]
+C:\SDCC\4.1.0\bin\..\lib\z80/z80.lib      [ mul.rel ]
+
+ASxxxx Linker V03.00 + NoICE + sdld,  page 11.
+
+User Base Address Definitions
+
+_CODE = 0x0180
+_DATA = 0x0000
+
+
