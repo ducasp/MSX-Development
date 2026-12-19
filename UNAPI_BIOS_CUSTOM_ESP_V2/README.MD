@@ -24,7 +24,11 @@ program (except for PING that is used by the PING utility by Konamiman). It is,
 also, one of the very few UNAPI that supports TLS/SSL connections.
 
 Also, **if it detects an ESP32** it will offer SSH UNAPI functionality, including
-SCP file transfers (SFTP is not implemented).
+SCP and SFTP file transfers.
+
+ESPUNAPI_IO.lst, ESPUNAPI_MM.lst and their symbol files are regenerated with
+the bundled sjasm. Note: ESPUNAPI_MM.rom is built with memory-mapped I/O and
+TURBO_R_LOGO=0 so the added SFTP wrappers fit inside the 16 KB ROM.
 
 By default, it will automatically install itself and make available an UNAPI
 TCP-IP implementation for usage by any applications. If an ESP32 is detected

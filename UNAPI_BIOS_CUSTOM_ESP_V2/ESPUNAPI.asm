@@ -310,7 +310,7 @@ SCAN_MAX_PAGE_SIZE      equ 8
 ;--- TCP-IP Functions
 MAX_FN:                 equ 29
 ;--- SSH Functions
-MAX_FN_S:               equ 19
+MAX_FN_S:               equ 31
 
 ;--- TCP/IP UNAPI error codes:
 ERR_OK:                 equ 0
@@ -2528,6 +2528,18 @@ FN_16_S:                dw  SSH_SCP_OPEN
 FN_17_S:                dw  SSH_SCP_READ
 FN_18_S:                dw  SSH_SCP_WRITE
 FN_19_S:                dw  SSH_SCP_CLOSE
+FN_20_S:                dw  SSH_SFTP_OPEN
+FN_21_S:                dw  SSH_SFTP_READ
+FN_22_S:                dw  SSH_SFTP_WRITE
+FN_23_S:                dw  SSH_SFTP_CLOSE
+FN_24_S:                dw  SSH_SFTP_SEEK
+FN_25_S:                dw  SSH_SFTP_OPENDIR
+FN_26_S:                dw  SSH_SFTP_READDIR
+FN_27_S:                dw  SSH_SFTP_CLOSEDIR
+FN_28_S:                dw  SSH_SFTP_MKDIR
+FN_29_S:                dw  SSH_SFTP_RMDIR
+FN_30_S:                dw  SSH_SFTP_REMOVE
+FN_31_S:                dw  SSH_SFTP_RENAME
 
 ;========================
 ;===  Functions code  ===
@@ -5680,6 +5692,634 @@ SSH_SCP_CLOSE_ST2.1:
     xor a
     ret
 
+;==============================
+;===  SSH SFTP routines      ===
+;==============================
+; Shared helpers for the SFTP wrappers.
+; All SFTP wire commands use 0x94..0x9F (148..159).
+;
+; SFTP_SEND_HDR: send command byte in A, payload length in DE.
+SFTP_SEND_HDR:
+    SEND_DATA
+    ld  a,d
+    SEND_DATA
+    ld  a,e
+    SEND_DATA
+    ret
+
+; Wait for a complete response header.
+; Input: C = expected response command byte.
+; Output: A = error code (ERR_INV_OPER on timeout), BC = payload length.
+SFTP_WAIT_RESP:
+    push    bc
+    ld  hl,1800
+    call    SETCOUNTER
+SFTP_WR_CMD:
+    CHECK_DATA
+    jr  nz,SFTP_WR_CMD_B
+    push    bc
+    call    GETCOUNTER
+    ld  a,l
+    or  h
+    pop bc
+    jr  nz,SFTP_WR_CMD
+    pop bc
+    ld  bc,0
+    ld  a,ERR_INV_OPER
+    ret
+SFTP_WR_CMD_B:
+    RECEIVE_DATA
+    pop bc
+    cp  c
+    push    bc
+    jr  nz,SFTP_WR_CMD
+    pop bc
+SFTP_WR_RC:
+    CHECK_DATA
+    jr  nz,SFTP_WR_RC_B
+    push    bc
+    call    GETCOUNTER
+    ld  a,l
+    or  h
+    pop bc
+    jr  nz,SFTP_WR_RC
+    ld  bc,0
+    ld  a,ERR_INV_OPER
+    ret
+SFTP_WR_RC_B:
+    RECEIVE_DATA
+    push    af
+SFTP_WR_SZH:
+    CHECK_DATA
+    jr  nz,SFTP_WR_SZH_B
+    push    bc
+    call    GETCOUNTER
+    ld  a,l
+    or  h
+    pop bc
+    jr  nz,SFTP_WR_SZH
+    pop af
+    ld  bc,0
+    ld  a,ERR_INV_OPER
+    ret
+SFTP_WR_SZH_B:
+    RECEIVE_DATA
+    ld  b,a
+SFTP_WR_SZL:
+    CHECK_DATA
+    jr  nz,SFTP_WR_SZL_B
+    push    bc
+    call    GETCOUNTER
+    ld  a,l
+    or  h
+    pop bc
+    jr  nz,SFTP_WR_SZL
+    pop af
+    ld  bc,0
+    ld  a,ERR_INV_OPER
+    ret
+SFTP_WR_SZL_B:
+    RECEIVE_DATA
+    ld  c,a
+    pop af
+    ret
+
+; Receive one payload byte using the current timeout counter.
+; Output: A = byte, CF = 0; on timeout A = ERR_INV_OPER, CF = 1.
+SFTP_RCV_BYTE:
+    CHECK_DATA
+    jr  nz,SFTP_RCV_BYTE_OK
+    push    bc
+    push    de
+    push    hl
+    call    GETCOUNTER
+    ld  a,l
+    or  h
+    pop hl
+    pop de
+    pop bc
+    jr  nz,SFTP_RCV_BYTE
+    scf
+    ld  a,ERR_INV_OPER
+    ret
+SFTP_RCV_BYTE_OK:
+    RECEIVE_DATA
+    or  a
+    ret
+
+;=========================
+;===  SSH_SFTP_OPEN    ===
+;=========================
+;Input:  A = 20, B = conn, C = flags, HL = SFTP param block
+;Output: A = error, B = file handle on success
+SSH_SFTP_OPEN:
+    call    SETWORD
+    push    bc
+    ld  bc,10
+    add hl,bc
+    ld  de,12
+SFTP_OPEN_LEN:
+    ld  a,(hl)
+    inc hl
+    inc de
+    or  a
+    jr  nz,SFTP_OPEN_LEN
+    pop bc
+    ld  a,c
+    call    SETBYTE
+    ld  a,#94
+    call    SFTP_SEND_HDR
+    ld  a,b
+    SEND_DATA
+    ld  a,c
+    SEND_DATA
+    call    GETWORD
+    dec de
+    dec de
+    ld  b,e
+    dec de
+    inc d
+    if USE_MEM_IO = 0
+    ld  c,OUT_TX_PORT
+SFTP_OPEN_SEND:
+    outi
+    jr  nz,SFTP_OPEN_SEND
+    else
+SFTP_OPEN_SEND:
+    ld  a,(hl)
+    ld  (MEM_OUT_TX_PORT),a
+    inc hl
+    djnz SFTP_OPEN_SEND
+    endif
+    dec d
+    jr  nz,SFTP_OPEN_SEND
+    ld  c,#94
+    call    SFTP_WAIT_RESP
+    or  a
+    ret nz
+    call    SFTP_RCV_BYTE
+    ret c
+    ld  d,a
+    call    GETBYTE
+    and #1
+    ld  e,a
+    call    GETWORD
+    ld  b,8
+SFTP_OPEN_SZ:
+    call    SFTP_RCV_BYTE
+    ret c
+    bit 0,e
+    jr  z,SFTP_OPEN_SZ_SKIP
+    ld  (hl),a
+    inc hl
+SFTP_OPEN_SZ_SKIP:
+    djnz SFTP_OPEN_SZ
+    ld  b,2
+SFTP_OPEN_MODE:
+    call    SFTP_RCV_BYTE
+    ret c
+    bit 0,e
+    jr  z,SFTP_OPEN_MODE_SKIP
+    ld  (hl),a
+    inc hl
+SFTP_OPEN_MODE_SKIP:
+    djnz SFTP_OPEN_MODE
+    ld  b,d
+    xor a
+    ret
+
+;=========================
+;===  SSH_SFTP_READ    ===
+;=========================
+;Input:  A = 21, B = conn, C = handle, DE = buffer, HL = max bytes
+;Output: A = error, BC = bytes read
+SSH_SFTP_READ:
+    ex  de,hl
+    call    SETWORD
+    ex  de,hl
+    ld  de,4
+    ld  a,#95
+    call    SFTP_SEND_HDR
+    ld  a,b
+    SEND_DATA
+    ld  a,c
+    SEND_DATA
+    ld  a,l
+    SEND_DATA
+    ld  a,h
+    SEND_DATA
+    ld  c,#95
+    call    SFTP_WAIT_RESP
+    or  a
+    ret nz
+    call    GETWORD
+    push    bc
+    ld  d,b
+    ld  e,c
+    ld  a,d
+    or  e
+    jr  z,SFTP_READ_DONE
+SFTP_READ_LOOP:
+    call    SFTP_RCV_BYTE
+    jr  c,SFTP_READ_FAIL
+    ld  (hl),a
+    inc hl
+    dec de
+    ld  a,d
+    or  e
+    jr  nz,SFTP_READ_LOOP
+SFTP_READ_DONE:
+    pop bc
+    xor a
+    ret
+SFTP_READ_FAIL:
+    pop de
+    ld  bc,0
+    ret
+
+;=========================
+;===  SSH_SFTP_WRITE   ===
+;=========================
+;Input:  A = 22, B = conn, C = handle, DE = source, HL = length
+;Output: A = error, BC = bytes written
+SSH_SFTP_WRITE:
+    push    hl
+    push    de
+    ld  de,2
+    add hl,de
+    ex  de,hl
+    ld  a,#96
+    call    SFTP_SEND_HDR
+    ld  a,b
+    SEND_DATA
+    ld  a,c
+    SEND_DATA
+    pop hl
+    pop de
+    ld  a,d
+    or  e
+    jr  z,SFTP_WRITE_RESP
+    ld  b,e
+    dec de
+    inc d
+    if USE_MEM_IO = 0
+    ld  c,OUT_TX_PORT
+SFTP_WRITE_SEND:
+    outi
+    jr  nz,SFTP_WRITE_SEND
+    else
+SFTP_WRITE_SEND:
+    ld  a,(hl)
+    ld  (MEM_OUT_TX_PORT),a
+    inc hl
+    djnz SFTP_WRITE_SEND
+    endif
+    dec d
+    jr  nz,SFTP_WRITE_SEND
+SFTP_WRITE_RESP:
+    ld  c,#96
+    call    SFTP_WAIT_RESP
+    or  a
+    ret nz
+    call    SFTP_RCV_BYTE
+    jr  c,SFTP_WRITE_FAIL
+    ld  d,a
+    call    SFTP_RCV_BYTE
+    jr  c,SFTP_WRITE_FAIL
+    ld  b,a
+    ld  c,d
+    xor a
+    ret
+SFTP_WRITE_FAIL:
+    ld  bc,0
+    ret
+
+;=========================
+;===  SSH_SFTP_CLOSE   ===
+;=========================
+;Input:  A = 23, B = conn, C = handle
+;Output: A = error
+SSH_SFTP_CLOSE:
+    ld  a,#97
+    ld  de,2
+    call    SFTP_SEND_HDR
+    ld  a,b
+    SEND_DATA
+    ld  a,c
+    SEND_DATA
+    ld  c,#97
+    call    SFTP_WAIT_RESP
+    ret
+
+;=========================
+;===  SSH_SFTP_SEEK    ===
+;=========================
+;Input:  A = 24, B = conn, C = handle, HL = 8-byte position block
+;Output: A = error
+SSH_SFTP_SEEK:
+    call    SETWORD
+    ld  a,#98
+    ld  de,10
+    call    SFTP_SEND_HDR
+    ld  a,b
+    SEND_DATA
+    ld  a,c
+    SEND_DATA
+    call    GETWORD
+    ld  b,8
+    if USE_MEM_IO = 0
+    ld  c,OUT_TX_PORT
+SFTP_SEEK_SEND:
+    outi
+    jr  nz,SFTP_SEEK_SEND
+    else
+SFTP_SEEK_SEND:
+    ld  a,(hl)
+    ld  (MEM_OUT_TX_PORT),a
+    inc hl
+    djnz SFTP_SEEK_SEND
+    endif
+    ld  c,#98
+    call    SFTP_WAIT_RESP
+    ret
+
+;=========================
+;===  SSH_SFTP_OPENDIR ===
+;=========================
+;Input:  A = 25, B = conn, HL = path
+;Output: A = error, B = dir handle on success
+SSH_SFTP_OPENDIR:
+    call    SETWORD
+    ld  de,1
+SFTP_OPENDIR_LEN:
+    ld  a,(hl)
+    inc hl
+    inc de
+    or  a
+    jr  nz,SFTP_OPENDIR_LEN
+    ld  a,#99
+    call    SFTP_SEND_HDR
+    ld  a,b
+    SEND_DATA
+    call    GETWORD
+    dec de
+    ld  b,e
+    dec de
+    inc d
+    if USE_MEM_IO = 0
+    ld  c,OUT_TX_PORT
+SFTP_OPENDIR_SEND:
+    outi
+    jr  nz,SFTP_OPENDIR_SEND
+    else
+SFTP_OPENDIR_SEND:
+    ld  a,(hl)
+    ld  (MEM_OUT_TX_PORT),a
+    inc hl
+    djnz SFTP_OPENDIR_SEND
+    endif
+    dec d
+    jr  nz,SFTP_OPENDIR_SEND
+    ld  c,#99
+    call    SFTP_WAIT_RESP
+    or  a
+    ret nz
+    call    SFTP_RCV_BYTE
+    ret c
+    ld  b,a
+    xor a
+    ret
+
+;=========================
+;===  SSH_SFTP_READDIR ===
+;=========================
+;Input:  A = 26, B = conn, C = dir handle, DE = buffer, HL = max bytes
+;Output: A = error, BC = bytes written or required size
+SSH_SFTP_READDIR:
+    ex  de,hl
+    call    SETWORD
+    ex  de,hl
+    ld  de,4
+    ld  a,#9A
+    call    SFTP_SEND_HDR
+    ld  a,b
+    SEND_DATA
+    ld  a,c
+    SEND_DATA
+    ld  a,l
+    SEND_DATA
+    ld  a,h
+    SEND_DATA
+    ld  c,#9A
+    call    SFTP_WAIT_RESP
+    or  a
+    jr  z,SFTP_READDIR_DATA
+    cp  ERR_BUFFER
+    jr  nz,SFTP_READDIR_ERR
+    call    SFTP_RCV_BYTE
+    jr  c,SFTP_READDIR_ERR
+    ld  d,a
+    call    SFTP_RCV_BYTE
+    jr  c,SFTP_READDIR_ERR
+    ld  b,a
+    ld  c,d
+    ld  a,ERR_BUFFER
+    ret
+SFTP_READDIR_ERR:
+    ld  bc,0
+    ret
+SFTP_READDIR_DATA:
+    ld  a,b
+    or  c
+    jr  z,SFTP_READDIR_EMPTY
+    call    GETWORD
+    push    bc
+    ld  d,b
+    ld  e,c
+SFTP_READDIR_LOOP:
+    call    SFTP_RCV_BYTE
+    jr  c,SFTP_READDIR_FAIL
+    ld  (hl),a
+    inc hl
+    dec de
+    ld  a,d
+    or  e
+    jr  nz,SFTP_READDIR_LOOP
+    pop bc
+    xor a
+    ret
+SFTP_READDIR_EMPTY:
+    xor a
+    ret
+SFTP_READDIR_FAIL:
+    pop de
+    ld  bc,0
+    ret
+
+;=========================
+;===  SSH_SFTP_CLOSEDIR
+;=========================
+;Input:  A = 27, B = conn, C = handle
+;Output: A = error
+SSH_SFTP_CLOSEDIR:
+    ld  a,#9B
+    ld  de,2
+    call    SFTP_SEND_HDR
+    ld  a,b
+    SEND_DATA
+    ld  a,c
+    SEND_DATA
+    ld  c,#9B
+    call    SFTP_WAIT_RESP
+    ret
+
+;=========================
+;===  SSH_SFTP_MKDIR   ===
+;=========================
+;Input:  A = 28, B = conn, HL = param block (mode + path)
+;Output: A = error
+SSH_SFTP_MKDIR:
+    call    SETWORD
+    ld  bc,2
+    add hl,bc
+    ld  de,3
+SFTP_MKDIR_LEN:
+    ld  a,(hl)
+    inc hl
+    inc de
+    or  a
+    jr  nz,SFTP_MKDIR_LEN
+    ld  a,#9C
+    call    SFTP_SEND_HDR
+    ld  a,b
+    SEND_DATA
+    call    GETWORD
+    dec de
+    ld  b,e
+    dec de
+    inc d
+    if USE_MEM_IO = 0
+    ld  c,OUT_TX_PORT
+SFTP_MKDIR_SEND:
+    outi
+    jr  nz,SFTP_MKDIR_SEND
+    else
+SFTP_MKDIR_SEND:
+    ld  a,(hl)
+    ld  (MEM_OUT_TX_PORT),a
+    inc hl
+    djnz SFTP_MKDIR_SEND
+    endif
+    dec d
+    jr  nz,SFTP_MKDIR_SEND
+    ld  c,#9C
+    call    SFTP_WAIT_RESP
+    ret
+
+; Shared path-only command (RMDIR / REMOVE).
+; Input: A = command byte, B = conn, HL = path
+SFTP_PATH_CMD:
+    push    af
+    call    SETWORD
+    ld  de,1
+SFTP_PATH_LEN:
+    ld  a,(hl)
+    inc hl
+    inc de
+    or  a
+    jr  nz,SFTP_PATH_LEN
+    pop af
+    push    af
+    call    SFTP_SEND_HDR
+    ld  a,b
+    SEND_DATA
+    call    GETWORD
+    dec de
+    ld  b,e
+    dec de
+    inc d
+    if USE_MEM_IO = 0
+    ld  c,OUT_TX_PORT
+SFTP_PATH_SEND:
+    outi
+    jr  nz,SFTP_PATH_SEND
+    else
+SFTP_PATH_SEND:
+    ld  a,(hl)
+    ld  (MEM_OUT_TX_PORT),a
+    inc hl
+    djnz SFTP_PATH_SEND
+    endif
+    dec d
+    jr  nz,SFTP_PATH_SEND
+    pop af
+    ld  c,a
+    call    SFTP_WAIT_RESP
+    ret
+
+;=========================
+;===  SSH_SFTP_RMDIR   ===
+;=========================
+;Input:  A = 29, B = conn, HL = path
+;Output: A = error
+SSH_SFTP_RMDIR:
+    ld  a,#9D
+    jp  SFTP_PATH_CMD
+
+;=========================
+;===  SSH_SFTP_REMOVE  ===
+;=========================
+;Input:  A = 30, B = conn, HL = path
+;Output: A = error
+SSH_SFTP_REMOVE:
+    ld  a,#9E
+    jp  SFTP_PATH_CMD
+
+;=========================
+;===  SSH_SFTP_RENAME  ===
+;=========================
+;Input:  A = 31, B = conn, HL = old path, DE = new path
+;Output: A = error
+SSH_SFTP_RENAME:
+    push    de
+    call    SETWORD
+    ld  de,1
+SFTP_RENAME_L1:
+    ld  a,(hl)
+    inc hl
+    inc de
+    or  a
+    jr  nz,SFTP_RENAME_L1
+    pop hl
+    push    hl
+SFTP_RENAME_L2:
+    ld  a,(hl)
+    inc hl
+    inc de
+    or  a
+    jr  nz,SFTP_RENAME_L2
+    ld  a,#9F
+    call    SFTP_SEND_HDR
+    ld  a,b
+    SEND_DATA
+    call    GETWORD
+SFTP_RENAME_SEND_OLD:
+    ld  a,(hl)
+    SEND_DATA
+    inc hl
+    or  a
+    jr  nz,SFTP_RENAME_SEND_OLD
+    pop hl
+SFTP_RENAME_SEND_NEW:
+    ld  a,(hl)
+    SEND_DATA
+    inc hl
+    or  a
+    jr  nz,SFTP_RENAME_SEND_NEW
+    ld  c,#9F
+    call    SFTP_WAIT_RESP
+    ret
+
 ;=========================
 ;===  TCPIP_TCP_ABORT  ===
 ;=========================
@@ -8762,7 +9402,7 @@ BUILD_NAME:             db  "[ ESPUNAPI.ROM ]"
 ;--- Build date to be viewed via Hex Editor (16 bytes)
 BUILD_TYPE:
     db  "BUILD "
-BUILD_DATE:             db  "2026/12/17"
+BUILD_DATE:             db  "2026/12/18"
 
 SEG_CODE_END:
 ; Final size must be 16384 bytes
